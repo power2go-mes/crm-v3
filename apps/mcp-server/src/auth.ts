@@ -1,25 +1,44 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
-dotenv.config({ path: '.env.local' });
 dotenv.config({ path: '.env.local' });
 dotenv.config({ path: '../../apps/web/.env.local' });
 dotenv.config();
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://bpwdxslrkgmcoewkwufu.supabase.co';
-const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_V1mUPdapSkd8PUJKe8ajZA_wvPz65q6';
+function getSupabaseConfig(): { url: string; key: string } {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!url || !key) throw new Error('MCP requires the configured Supabase URL and publishable key');
+  return { url, key };
+}
 
 export function getMcpJwtSecret(): string {
   const secret = process.env.MCP_JWT_SECRET?.trim();
-  if (!secret) {
-    // In dev or CI build phases without runtime secrets, provide safe fallback
-    if (process.env.NODE_ENV !== 'production' || process.env.NEXT_PHASE === 'phase-production-build') {
-      return 'finlonexa_dev_build_secret_fallback';
-    }
-    throw new Error('MCP_JWT_SECRET is required for MCP session tokens');
-  }
+  if (!secret) throw new Error('MCP_JWT_SECRET is required for MCP session tokens');
   return secret;
+}
+
+function brokerEncryptionKey(): Buffer {
+  return createHash('sha256').update('finlonexa-mcp-broker-v1\0').update(getMcpJwtSecret()).digest();
+}
+
+function encryptDelegatedToken(token: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', brokerEncryptionKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), ciphertext].map(part => part.toString('base64url')).join('.');
+}
+
+function decryptDelegatedToken(value: string): string {
+  const parts = value.split('.');
+  if (parts.length !== 3) throw new Error('Invalid broker session');
+  const [iv, tag, ciphertext] = parts.map(part => Buffer.from(part, 'base64url'));
+  if (iv.length !== 12 || tag.length !== 16) throw new Error('Invalid broker session');
+  const decipher = createDecipheriv('aes-256-gcm', brokerEncryptionKey(), iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
 }
 
 export interface AuthenticatedUserContext {
@@ -41,7 +60,7 @@ export interface AuthenticatedUserContext {
  * 
  * NEVER permits anonymous or unauthenticated access.
  */
-export async function authenticateMcpRequest(authHeader?: string): Promise<AuthenticatedUserContext> {
+export async function authenticateMcpRequest(authHeader?: string, brokerDepth = 0): Promise<AuthenticatedUserContext> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     throw new Error('Authentication required. Missing or malformed Authorization header. Please log in with FINLONEXA CRM.');
   }
@@ -52,7 +71,8 @@ export async function authenticateMcpRequest(authHeader?: string): Promise<Authe
   }
 
   // Delegated client bound to user's Bearer token
-  const delegatedClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  const { url, key } = getSupabaseConfig();
+  const delegatedClient = createClient(url, key, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
@@ -69,9 +89,14 @@ export async function authenticateMcpRequest(authHeader?: string): Promise<Authe
 
   if (authError || !user) {
     try {
-      const decoded = jwt.verify(token, getMcpJwtSecret(), { audience: 'finlonexa-crm-mcp' }) as any;
-      if (decoded && decoded.sub && decoded.supabase_token) {
-        return authenticateMcpRequest(`Bearer ${decoded.supabase_token}`);
+      if (brokerDepth > 0) throw new Error('Nested broker tokens are not allowed');
+      const decoded = jwt.verify(token, getMcpJwtSecret(), {
+        audience: 'finlonexa-crm-mcp', issuer: 'https://finlonexa-crm.internal/auth',
+      }) as jwt.JwtPayload;
+      if (decoded && typeof decoded.sub === 'string' && typeof decoded.delegated_session === 'string') {
+        const delegated = await authenticateMcpRequest(`Bearer ${decryptDelegatedToken(decoded.delegated_session)}`, brokerDepth + 1);
+        if (delegated.userId !== decoded.sub) throw new Error('Broker token user does not match the CRM session');
+        return delegated;
       }
     } catch {
       // Ignored
@@ -81,33 +106,36 @@ export async function authenticateMcpRequest(authHeader?: string): Promise<Authe
   }
 
   // Fetch user profile from user_profiles (columns: id, email, first_name, last_name, is_active)
-  const { data: profile } = await delegatedClient
+  const { data: profile, error: profileError } = await delegatedClient
     .from('user_profiles')
     .select('id, email, first_name, last_name, is_active')
     .eq('id', user.id)
     .single();
 
-  if (profile && profile.is_active === false) {
+  if (profileError || !profile) throw new Error('CRM user profile could not be verified');
+  if (profile.is_active === false) {
     throw new Error('User account is inactive. Access denied to FINLONEXA MCP server.');
   }
 
   // Fetch assigned roles from user_roles (columns: user_id, role_id)
-  const { data: userRoles } = await delegatedClient
+  const { data: userRoles, error: rolesError } = await delegatedClient
     .from('user_roles')
     .select('role_id')
     .eq('user_id', user.id);
 
+  if (rolesError) throw new Error('CRM role assignments could not be verified');
   const assignedRoles = (userRoles || []).map((r: any) => r.role_id).filter(Boolean);
 
   if (!assignedRoles.length) throw new Error('No CRM role is assigned');
 
   // Fetch dynamic permissions from role_permissions (columns: role_id, permission_id, is_granted)
-  const { data: permissionsData } = await delegatedClient
+  const { data: permissionsData, error: permissionsError } = await delegatedClient
     .from('role_permissions')
     .select('permission_id, is_granted')
     .in('role_id', assignedRoles)
     .eq('is_granted', true);
 
+  if (permissionsError) throw new Error('CRM permissions could not be verified');
   const effectivePermissions = new Set((permissionsData || []).map((p: any) => p.permission_id));
 
   const fullName = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : (user.email || 'CRM User');
@@ -128,17 +156,23 @@ export async function authenticateMcpRequest(authHeader?: string): Promise<Authe
  * Mint audience-bound MCP token for OAuth 2.1 broker
  */
 export function mintMcpSessionToken(userId: string, email: string, supabaseToken: string): string {
+  const decoded = jwt.decode(supabaseToken);
+  if (!decoded || typeof decoded === 'string' || typeof decoded.exp !== 'number') {
+    throw new Error('Cannot mint an MCP token without a valid user token expiry');
+  }
+  const remainingSeconds = decoded.exp - Math.floor(Date.now() / 1000);
+  if (remainingSeconds <= 0) throw new Error('The CRM user session has expired');
   return jwt.sign(
     {
       sub: userId,
       email,
-      supabase_token: supabaseToken,
+      delegated_session: encryptDelegatedToken(supabaseToken),
     },
     getMcpJwtSecret(),
     {
       audience: 'finlonexa-crm-mcp',
       issuer: 'https://finlonexa-crm.internal/auth',
-      expiresIn: '8h',
+      expiresIn: Math.min(remainingSeconds, 3600),
     }
   );
 }

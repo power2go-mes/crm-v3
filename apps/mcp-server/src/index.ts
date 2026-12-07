@@ -1,5 +1,6 @@
 import express, { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
@@ -7,12 +8,26 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { authenticateMcpRequest, mintMcpSessionToken, AuthenticatedUserContext } from './auth';
+import { authenticateMcpRequest, getMcpJwtSecret, mintMcpSessionToken, AuthenticatedUserContext } from './auth';
 import { crmTools } from './tools';
 import { checkRateLimit, recordAudit } from './guardrails';
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
+
+const allowedOrigins = new Set([
+  'http://127.0.0.1:3000', 'http://localhost:3000',
+  'http://127.0.0.1:3005', 'http://localhost:3005',
+  ...(process.env.MCP_ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean),
+]);
+app.use('/mcp', (req: Request, res: Response, next) => {
+  const origin = req.get('Origin');
+  if (origin && !allowedOrigins.has(origin)) {
+    res.status(403).json({ error: 'Origin is not allowed for this MCP endpoint.' });
+    return;
+  }
+  next();
+});
 
 // In-memory active transports indexed by sessionId
 const activeTransports = new Map<string, { transport: SSEServerTransport; ctx: AuthenticatedUserContext }>();
@@ -39,9 +54,8 @@ function createMcpServerInstance(userCtx: AuthenticatedUserContext): Server {
 
   // Tools discovery handler
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    // Return all supported tools with schema definitions
     return {
-      tools: crmTools.map((t) => ({
+      tools: crmTools.filter((t) => canDiscoverTool(userCtx, t.name)).map((t) => ({
         name: t.name,
         description: t.description,
         inputSchema: t.inputSchema,
@@ -59,6 +73,7 @@ function createMcpServerInstance(userCtx: AuthenticatedUserContext): Server {
       if (!tool) {
         throw new Error(`Tool "${name}" not found in FINLONEXA CRM tool catalog.`);
       }
+      if (!canDiscoverTool(userCtx, name)) throw new Error('Access Denied: Tool is unavailable for your CRM permissions.');
       result = await tool.handler(args || {}, userCtx);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown tool error';
@@ -112,6 +127,7 @@ function createMcpServerInstance(userCtx: AuthenticatedUserContext): Server {
       });
     } catch {
       return {
+        isError: true,
         content: [
           {
             type: 'text',
@@ -126,6 +142,7 @@ function createMcpServerInstance(userCtx: AuthenticatedUserContext): Server {
 
     if (resultText === undefined) {
       return {
+        isError: true,
         content: [
           {
             type: 'text',
@@ -146,6 +163,21 @@ function createMcpServerInstance(userCtx: AuthenticatedUserContext): Server {
   });
 
   return server;
+}
+
+export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): boolean {
+  const permissions: Record<string, string> = {
+    crm_list_leads: 'leads.view', crm_get_lead: 'leads.view', crm_create_lead: 'leads.create',
+    crm_update_lead: 'leads.update', crm_list_accounts: 'accounts.view',
+    crm_list_contacts: 'contacts.view', crm_list_opportunities: 'opportunities.view',
+    crm_create_opportunity: 'opportunities.create', crm_list_my_tasks: 'tasks.view',
+    crm_create_task: 'tasks.create', crm_get_dashboard_summary: 'dashboard.view',
+    crm_admin_list_roles: 'roles.manage',
+  };
+  if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
+  if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
+  if (name === 'crm_prepare_delete_record' || name === 'crm_execute_delete_record') return ['leads.delete', 'accounts.delete', 'contacts.delete', 'opportunities.delete'].some(p => ctx.permissions.includes(p));
+  return Boolean(permissions[name] && ctx.permissions.includes(permissions[name]));
 }
 
 async function authenticateStreamableRequest(
@@ -214,16 +246,19 @@ async function handleStreamableRequest(
  * Protected Resource Metadata (RFC 9728 / MCP Authorization Spec)
  */
 app.get('/.well-known/oauth-protected-resource', (req: Request, res: Response) => {
-  const host = req.get('host') || 'localhost:3005';
-  const protocol = req.protocol || 'http';
-  const resourceUri = `${protocol}://${host}/mcp`;
+  const baseUrl = process.env.MCP_PUBLIC_URL || `http://127.0.0.1:${process.env.MCP_PORT || '3005'}`;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl) {
+    res.status(503).json({ error: 'MCP authorization metadata is not configured.' });
+    return;
+  }
+  const resourceUri = new URL('/mcp', baseUrl).toString();
 
   res.json({
     resource: resourceUri,
-    authorization_servers: [`https://bpwdxslrkgmcoewkwufu.supabase.co/auth/v1`],
+    authorization_servers: [new URL('/auth/v1', supabaseUrl).toString().replace(/\/$/, '')],
     scopes_supported: ['crm:read', 'crm:write'],
     bearer_methods_supported: ['header'],
-    resource_documentation: 'https://github.com/finlonexa/crm-v3/docs/FINLONEXA_CRM_MCP_CLIENT_SETUP.md',
   });
 });
 
@@ -306,20 +341,30 @@ app.delete('/mcp', async (req: Request, res: Response) => {
  * Allows an AI Agent or MCP Client to exchange validated Supabase credentials for an audience-bound MCP token
  */
 app.post('/auth/token', async (req: Request, res: Response) => {
-  const { access_token } = req.body;
-  if (!access_token) {
-    return res.status(400).json({ error: 'Missing access_token in request body.' });
+  const { access_token } = req.body ?? {};
+  if (typeof access_token !== 'string' || !access_token.trim() || access_token.length > 8192) {
+    return res.status(400).json({ error: 'A valid CRM user access_token is required.' });
+  }
+  const submittedClaims = jwt.decode(access_token);
+  if (submittedClaims && typeof submittedClaims !== 'string' && submittedClaims.aud === 'finlonexa-crm-mcp') {
+    return res.status(400).json({ error: 'Exchange a CRM user token, not an MCP broker token.' });
   }
 
   try {
     const userCtx = await authenticateMcpRequest(`Bearer ${access_token}`);
     const mcpToken = mintMcpSessionToken(userCtx.userId, userCtx.email, access_token);
+    const claims = jwt.decode(mcpToken);
+    const expiresIn = claims && typeof claims !== 'string' && typeof claims.exp === 'number'
+      ? Math.max(0, claims.exp - Math.floor(Date.now() / 1000)) : 0;
 
     res.json({
       token_type: 'Bearer',
       access_token: mcpToken,
-      expires_in: 28800, // 8 hours
-      scope: 'crm:read crm:write',
+      expires_in: expiresIn,
+      scope: [
+        userCtx.permissions.some(p => p.endsWith('.view')) ? 'crm:read' : '',
+        userCtx.permissions.some(p => /\.(create|update|delete|assign|manage)$/.test(p)) ? 'crm:write' : '',
+      ].filter(Boolean).join(' '),
       user: {
         id: userCtx.userId,
         email: userCtx.email,
@@ -351,13 +396,13 @@ app.get('/sse', async (req: Request, res: Response) => {
   const sessionId = transport.sessionId;
 
   activeTransports.set(sessionId, { transport, ctx: userCtx });
-  console.log(`[MCP SSE] Client connected: ${userCtx.email} (${userCtx.primaryRole}) Session: ${sessionId}`);
+  console.log('[MCP SSE] Client connected');
 
   const mcpServer = createMcpServerInstance(userCtx);
 
   req.on('close', () => {
     activeTransports.delete(sessionId);
-    console.log(`[MCP SSE] Client disconnected: ${sessionId}`);
+    console.log('[MCP SSE] Client disconnected');
   });
 
   await mcpServer.connect(transport);
@@ -371,17 +416,27 @@ app.post('/message', async (req: Request, res: Response) => {
   const session = activeTransports.get(sessionId);
 
   if (!session) {
-    res.status(404).json({ error: `Session not found or expired: ${sessionId}` });
+    res.status(404).json({ error: 'Session not found or expired.' });
     return;
   }
+
+  const userCtx = await authenticateStreamableRequest(req, res);
+  if (!userCtx) return;
+  if (userCtx.userId !== session.ctx.userId) {
+    res.status(403).json({ error: 'MCP session belongs to another user.' });
+    return;
+  }
+  Object.assign(session.ctx, userCtx);
 
   await session.transport.handlePostMessage(req, res);
 });
 
 const PORT = parseInt(process.env.MCP_PORT || '3005', 10);
+const HOST = process.env.MCP_HOST || '127.0.0.1';
 
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, '0.0.0.0', () => {
+  getMcpJwtSecret();
+  app.listen(PORT, HOST, () => {
     console.log(`=======================================================`);
     console.log(`FINLONEXA CRM MCP Server active on port ${PORT}`);
     console.log(`SSE URL:     http://localhost:${PORT}/sse`);

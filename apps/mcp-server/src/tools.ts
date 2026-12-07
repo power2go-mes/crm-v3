@@ -28,6 +28,47 @@ function getDeletableEntity(entityType: string) {
   return entity;
 }
 
+export function boundedLimit(value: unknown, fallback: number, maximum: number): number {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > maximum) {
+    throw new Error(`Limit must be an integer between 1 and ${maximum}`);
+  }
+  return value;
+}
+
+export function safeSearchTerm(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Search query must be text');
+  const query = value.trim();
+  if (!query || query.length > 100 || /[(),%_\\]/u.test(query)) {
+    throw new Error('Search query is empty, too long, or contains unsupported filter characters');
+  }
+  return query;
+}
+
+export async function getDeniedLeadFields(ctx: AuthenticatedUserContext): Promise<Set<string>> {
+  const { data: definitions, error } = await ctx.supabase
+    .from('crm_field_definitions').select('id,key').eq('module', 'leads');
+  if (error || !definitions) throw new Error('Lead field visibility could not be verified');
+  const checks = await Promise.all(definitions.map(async (definition: { id: string; key: string }) => {
+    const result = await ctx.supabase.rpc('crm_shared_field_access', { fid: definition.id, writing: false });
+    if (result.error) throw new Error('Lead field visibility could not be verified');
+    return { key: definition.key, allowed: result.data === true };
+  }));
+  return new Set(checks.filter(check => !check.allowed).map(check => check.key));
+}
+
+export async function maskConfiguredLeadFields<T extends Record<string, unknown>>(
+  records: T[], ctx: AuthenticatedUserContext, hidden?: Set<string>
+): Promise<T[]> {
+  if (!records.length) return records;
+  const denied = hidden ?? await getDeniedLeadFields(ctx);
+  return records.map(record => {
+    const masked = { ...record };
+    for (const key of denied) delete masked[key];
+    return masked;
+  });
+}
+
 export const ALLOWED_LEAD_STATUSES = ['new', 'contacted', 'qualified', 'proposal', 'lost', 'convert'] as const;
 export type AllowedLeadStatus = typeof ALLOWED_LEAD_STATUSES[number];
 
@@ -44,8 +85,6 @@ export type AllowedOpportunityStage = typeof ALLOWED_OPPORTUNITY_STAGES[number];
 
 async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUserId: string) {
   if (targetUserId === ctx.userId) return;
-  // Super admin can assign to anyone
-  if (ctx.primaryRole === 'SUPER_ADMIN' || ctx.roles.includes('SUPER_ADMIN')) return;
 
   const { data: accessible, error } = await ctx.supabase.rpc('get_accessible_user_ids', {
     p_acting_user_id: ctx.userId,
@@ -111,12 +150,14 @@ export const crmTools: ToolDefinition[] = [
       required: ['query'],
     },
     handler: async (args, ctx) => {
-      const q = `%${args.query}%`;
-      const limit = Math.min(args.limit || 10, 50);
+      const q = `%${safeSearchTerm(args.query)}%`;
+      const limit = boundedLimit(args.limit, 10, 50);
+      const hiddenLeadFields = ctx.permissions.includes('leads.view') ? await getDeniedLeadFields(ctx) : new Set<string>();
+      const leadSearchFields = ['first_name', 'last_name', 'company_name', 'email'].filter(field => !hiddenLeadFields.has(field));
 
       // Verify module permissions before querying each entity
-      const searchLeads = ctx.permissions.includes('leads.view')
-        ? ctx.supabase.from('leads').select('id, first_name, last_name, company_name, email, status').or(`first_name.ilike.${q},last_name.ilike.${q},company_name.ilike.${q},email.ilike.${q}`).limit(limit)
+      const searchLeads = ctx.permissions.includes('leads.view') && leadSearchFields.length
+        ? ctx.supabase.from('leads').select('id, first_name, last_name, company_name, email, status').or(leadSearchFields.map(field => `${field}.ilike.${q}`).join(',')).limit(limit)
         : Promise.resolve({ data: [], error: null });
 
       const searchAccounts = ctx.permissions.includes('accounts.view')
@@ -142,7 +183,7 @@ export const crmTools: ToolDefinition[] = [
       if (queryError) throw new Error(`Failed to search CRM records: ${queryError.message}`);
 
       return {
-        leads: (leadsRes.data ?? []).map(r => maskSensitiveFields(r, ctx.primaryRole)),
+        leads: await maskConfiguredLeadFields((leadsRes.data ?? []).map(r => maskSensitiveFields(r, ctx.primaryRole)), ctx, hiddenLeadFields),
         accounts: (accountsRes.data ?? []).map(r => maskSensitiveFields(r, ctx.primaryRole)),
         contacts: (contactsRes.data ?? []).map(r => maskSensitiveFields(r, ctx.primaryRole)),
         opportunities: (oppsRes.data ?? []).map(r => maskSensitiveFields(r, ctx.primaryRole)),
@@ -164,9 +205,12 @@ export const crmTools: ToolDefinition[] = [
     },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'leads.view');
-      const page = Math.max(args.page || 1, 1);
-      const pageSize = Math.min(args.pageSize || 20, 100);
+      const page = boundedLimit(args.page, 1, 100000);
+      const pageSize = boundedLimit(args.pageSize, 20, 100);
       const offset = (page - 1) * pageSize;
+      if (args.status && (await getDeniedLeadFields(ctx)).has('status')) {
+        throw new Error('Access Denied: Lead status filtering is unavailable');
+      }
 
       let query = ctx.supabase
         .from('leads')
@@ -186,7 +230,7 @@ export const crmTools: ToolDefinition[] = [
         total: count,
         page,
         pageSize,
-        leads: (data || []).map(lead => maskSensitiveFields(lead, ctx.primaryRole)),
+        leads: await maskConfiguredLeadFields((data || []).map(lead => maskSensitiveFields(lead, ctx.primaryRole)), ctx),
       };
     },
   },
@@ -212,7 +256,7 @@ export const crmTools: ToolDefinition[] = [
         throw new Error(`Lead not found or inaccessible under your organizational scope: ${args.leadId}`);
       }
 
-      return maskSensitiveFields(data, ctx.primaryRole);
+      return (await maskConfiguredLeadFields([maskSensitiveFields(data, ctx.primaryRole)], ctx))[0];
     },
   },
   {
@@ -247,6 +291,7 @@ export const crmTools: ToolDefinition[] = [
       if (!ALLOWED_LEAD_STATUSES.includes(status as AllowedLeadStatus)) {
         throw new Error(`Invalid lead status "${args.status}". Authoritative allowed values: ${ALLOWED_LEAD_STATUSES.join(', ')}`);
       }
+      if (status === 'convert') throw new Error('Use the authorized Lead conversion workflow to convert a Lead');
 
       const leadPayload = {
         first_name: args.firstName.trim(),
@@ -268,7 +313,7 @@ export const crmTools: ToolDefinition[] = [
         .single();
 
       if (error) throw new Error(`Lead creation failed: ${error.message}`);
-      return data;
+      return (await maskConfiguredLeadFields([data], ctx))[0];
     },
   },
   {
@@ -307,6 +352,7 @@ export const crmTools: ToolDefinition[] = [
         if (!ALLOWED_LEAD_STATUSES.includes(normStatus as AllowedLeadStatus)) {
           throw new Error(`Invalid lead status "${args.status}". Authoritative allowed values: ${ALLOWED_LEAD_STATUSES.join(', ')}`);
         }
+        if (normStatus === 'convert') throw new Error('Use the authorized Lead conversion workflow to convert a Lead');
         updates.status = normStatus;
       }
 
@@ -335,7 +381,7 @@ export const crmTools: ToolDefinition[] = [
         throw new Error(`Failed to update lead: ${error?.message || 'Lead not found or inaccessible.'}`);
       }
 
-      return data;
+      return (await maskConfiguredLeadFields([data], ctx))[0];
     },
   },
 
@@ -351,7 +397,7 @@ export const crmTools: ToolDefinition[] = [
     },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'accounts.view');
-      const limit = Math.min(args.limit || 25, 100);
+      const limit = boundedLimit(args.limit, 25, 100);
 
       const { data, error } = await ctx.supabase
         .from('accounts_readable')
@@ -375,7 +421,7 @@ export const crmTools: ToolDefinition[] = [
     },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'contacts.view');
-      const limit = Math.min(args.limit || 25, 100);
+      const limit = boundedLimit(args.limit, 25, 100);
 
       let query = ctx.supabase.from('contacts_readable').select('*').limit(limit);
       if (args.accountId) {
@@ -401,7 +447,7 @@ export const crmTools: ToolDefinition[] = [
     },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'opportunities.view');
-      const limit = Math.min(args.limit || 25, 100);
+      const limit = boundedLimit(args.limit, 25, 100);
 
       let query = ctx.supabase.from('opportunities_readable').select('*').limit(limit);
       if (args.stage) {
@@ -457,7 +503,7 @@ export const crmTools: ToolDefinition[] = [
 
       // 4. Amount Validation
       const amount = Number(args.amount);
-      if (isNaN(amount) || amount < 0) {
+      if (!Number.isFinite(amount) || amount < 0) {
         throw new Error('Opportunity amount must be a positive number.');
       }
 
@@ -509,7 +555,7 @@ export const crmTools: ToolDefinition[] = [
     },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'tasks.view');
-      const limit = Math.min(Math.max(args.limit ?? 50, 1), 100);
+      const limit = boundedLimit(args.limit, 50, 100);
       let query = ctx.supabase
         .from('activities')
         .select('*')
@@ -594,36 +640,16 @@ export const crmTools: ToolDefinition[] = [
       properties: {},
     },
     handler: async (_args, ctx) => {
-      // 1. Try server-side RPC for scalable aggregation
+      requirePermission(ctx, 'dashboard.view');
       const { data: rpcData, error: rpcError } = await ctx.supabase.rpc('get_dashboard_summary_stats');
-
-      if (!rpcError && rpcData) {
-        return {
-          roleScope: ctx.primaryRole,
-          totalLeadsInScope: Number(rpcData.totalLeadsInScope) || 0,
-          activeOpportunities: Number(rpcData.activeOpportunities) || 0,
-          totalPipelineValue: Number(rpcData.totalPipelineValue) || 0,
-          closedWonRevenue: Number(rpcData.closedWonRevenue) || 0,
-          pendingTasks: Number(rpcData.pendingTasks) || 0,
-        };
-      }
-
-      // 2. Fallback if RPC migration not yet applied
-      const [leadsCount, oppsData, tasksCount] = await Promise.all([
-        ctx.supabase.from('leads').select('*', { count: 'exact', head: true }),
-        ctx.supabase.from('opportunities_readable').select('amount, stage'),
-        ctx.supabase.from('activities').select('*', { count: 'exact', head: true }).eq('activity_type', 'task').eq('assigned_to_id', ctx.userId).eq('status', 'not_started'),
-      ]);
-
-      const opps = oppsData.data || [];
-      const totalPipelineValue = opps.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
-
+      if (rpcError || !rpcData) throw new Error('Dashboard summary is unavailable');
       return {
         roleScope: ctx.primaryRole,
-        totalLeadsInScope: leadsCount.count || 0,
-        activeOpportunities: opps.length,
-        totalPipelineValue,
-        pendingTasks: tasksCount.count || 0,
+        totalLeadsInScope: Number(rpcData.totalLeadsInScope) || 0,
+        activeOpportunities: Number(rpcData.activeOpportunities) || 0,
+        totalPipelineValue: Number(rpcData.totalPipelineValue) || 0,
+        closedWonRevenue: Number(rpcData.closedWonRevenue) || 0,
+        pendingTasks: Number(rpcData.pendingTasks) || 0,
       };
     },
   },
@@ -658,7 +684,9 @@ export const crmTools: ToolDefinition[] = [
 
       return {
         status: 'CONFIRMATION_REQUIRED',
-        warning: `DESTRUCTIVE ACTION: Deleting ${args.entityType} with ID ${args.recordId} cannot be undone.`,
+        warning: args.entityType === 'lead'
+          ? `ARCHIVE ACTION: Lead ${args.recordId} will be hidden and can be restored by an authorized user.`
+          : `DESTRUCTIVE ACTION: Deleting ${args.entityType} with ID ${args.recordId} cannot be undone.`,
         confirmationToken: token,
         expiresInSeconds: 300,
         instruction: 'To proceed, invoke "crm_execute_delete_record" with this confirmationToken and recordId.',
@@ -685,10 +713,15 @@ export const crmTools: ToolDefinition[] = [
       // Validates token ownership, expiration, and single-use
       consumeConfirmationToken(ctx.userId, args.confirmationToken, 'delete_record', { entityType: args.entityType, recordId: args.recordId });
 
-      const { error } = await ctx.supabase.from(entity.table).delete().eq('id', args.recordId);
-      if (error) {
-        throw new Error(`Deletion failed: ${error.message}`);
+      if (args.entityType === 'lead') {
+        const { data, error } = await ctx.supabase.rpc('lead_archive_selected', { p_ids: [args.recordId] });
+        if (error || data !== 1) throw new Error('Lead archive failed or did not affect exactly one accessible record');
+        return { success: true, message: `Archived lead record ${args.recordId}.` };
       }
+
+      const { data, error } = await ctx.supabase.from(entity.table).delete().eq('id', args.recordId).select('id');
+      if (error) throw new Error(`Deletion failed: ${error.message}`);
+      if (!data?.length) throw new Error('Deletion did not affect an accessible record');
 
       return {
         success: true,

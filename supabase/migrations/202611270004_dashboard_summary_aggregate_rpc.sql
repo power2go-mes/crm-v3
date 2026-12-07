@@ -5,7 +5,7 @@ CREATE OR REPLACE FUNCTION public.get_dashboard_summary_stats()
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = public, pg_temp
+SET search_path = pg_catalog, public
 AS $$
 DECLARE
     v_total_leads BIGINT;
@@ -14,6 +14,9 @@ DECLARE
     v_closed_won_revenue NUMERIC;
     v_pending_tasks BIGINT;
 BEGIN
+    IF auth.uid() IS NULL OR NOT public.has_effective_permission(auth.uid(), 'dashboard.view') THEN
+        RAISE EXCEPTION 'Dashboard denied' USING ERRCODE = '42501';
+    END IF;
     -- All queries run with SECURITY INVOKER under caller's RLS context
     SELECT COUNT(*) INTO v_total_leads FROM public.leads;
 
@@ -24,14 +27,16 @@ BEGIN
         v_active_opps,
         v_total_pipeline
     FROM public.opportunities
-    WHERE LOWER(TRIM(stage)) NOT IN ('closed_lost', 'lost', 'closedlost');
+    WHERE regexp_replace(lower(trim(coalesce(stage, ''))), '[[:space:]_]+', '', 'g')
+      NOT IN ('closedlost', 'lost', 'closedwon', 'won');
 
     SELECT 
         COALESCE(SUM(amount), 0)
     INTO 
         v_closed_won_revenue
     FROM public.opportunities
-    WHERE LOWER(TRIM(stage)) IN ('closed_won', 'won', 'closedwon');
+    WHERE regexp_replace(lower(trim(coalesce(stage, ''))), '[[:space:]_]+', '', 'g')
+      IN ('closedwon', 'won');
 
     SELECT COUNT(*) INTO v_pending_tasks 
     FROM public.activities 
@@ -49,4 +54,5 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.get_dashboard_summary_stats() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_dashboard_summary_stats() TO authenticated;
