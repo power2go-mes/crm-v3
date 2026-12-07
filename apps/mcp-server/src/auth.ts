@@ -176,3 +176,11 @@ export function mintMcpSessionToken(userId: string, email: string, supabaseToken
     }
   );
 }
+
+export function getMcpSessionTokenExpiry(token: string): Date {
+  const claims = jwt.decode(token);
+  if (!claims || typeof claims === 'string' || typeof claims.exp !== 'number') {
+    throw new Error('MCP token expiry is unavailable');
+  }
+  return new Date(claims.exp * 1000);
+}

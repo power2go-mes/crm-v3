@@ -36,6 +36,10 @@ describe('Streamable HTTP boundary', () => {
       const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
       const blocked = await fetch(url, { method: 'POST', headers: { Origin: 'https://untrusted.example', 'Content-Type': 'application/json' }, body });
       expect(blocked.status).toBe(403);
+      const preflight = await fetch(url, { method: 'OPTIONS', headers: { Origin: 'http://localhost:3000', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,mcp-session-id' } });
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers.get('access-control-allow-origin')).toBe('http://localhost:3000');
+      expect(preflight.headers.get('access-control-expose-headers')).toContain('Mcp-Session-Id');
       const anonymous = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       expect(anonymous.status).toBe(401);
       const malformedBroker = await fetch(`http://127.0.0.1:${address.port}/auth/token`, {

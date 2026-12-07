@@ -10,6 +10,8 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { authenticateMcpRequest, getMcpJwtSecret, mintMcpSessionToken, AuthenticatedUserContext } from './auth';
 import { crmTools } from './tools';
+import { canDiscoverTool } from './discovery';
+export { canDiscoverTool } from './discovery';
 import { checkRateLimit, recordAudit } from './guardrails';
 
 const app = express();
@@ -24,6 +26,17 @@ app.use('/mcp', (req: Request, res: Response, next) => {
   const origin = req.get('Origin');
   if (origin && !allowedOrigins.has(origin)) {
     res.status(403).json({ error: 'Origin is not allowed for this MCP endpoint.' });
+    return;
+  }
+  if (origin) {
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id');
+    res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
     return;
   }
   next();
@@ -163,21 +176,6 @@ function createMcpServerInstance(userCtx: AuthenticatedUserContext): Server {
   });
 
   return server;
-}
-
-export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): boolean {
-  const permissions: Record<string, string> = {
-    crm_list_leads: 'leads.view', crm_get_lead: 'leads.view', crm_create_lead: 'leads.create',
-    crm_update_lead: 'leads.update', crm_list_accounts: 'accounts.view',
-    crm_list_contacts: 'contacts.view', crm_list_opportunities: 'opportunities.view',
-    crm_create_opportunity: 'opportunities.create', crm_list_my_tasks: 'tasks.view',
-    crm_create_task: 'tasks.create', crm_get_dashboard_summary: 'dashboard.view',
-    crm_admin_list_roles: 'roles.manage',
-  };
-  if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
-  if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
-  if (name === 'crm_prepare_delete_record' || name === 'crm_execute_delete_record') return ['leads.delete', 'accounts.delete', 'contacts.delete', 'opportunities.delete'].some(p => ctx.permissions.includes(p));
-  return Boolean(permissions[name] && ctx.permissions.includes(permissions[name]));
 }
 
 async function authenticateStreamableRequest(

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import type { Database } from '@finlonexa/database';
 import { getClientEnv } from '@/lib/env';
-import { mintMcpSessionToken } from '@finlonexa/mcp-server/auth';
+import { authenticateMcpRequest, getMcpSessionTokenExpiry, mintMcpSessionToken } from '@finlonexa/mcp-server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,35 +41,17 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    // 1. Fetch user profile & roles for metadata context
-    const { data: profile } = await supabase
-      .from('user_profiles')
-      .select('first_name, last_name, is_active')
-      .eq('id', session.user.id)
-      .single();
-
-    if (profile && profile.is_active === false) {
-      return NextResponse.json(
-        { error: 'Account is inactive. Cannot generate MCP tokens.' },
-        { status: 403 }
-      );
+    const verifiedUser = await authenticateMcpRequest(`Bearer ${session.access_token}`);
+    if (verifiedUser.userId !== session.user.id) {
+      return NextResponse.json({ error: 'CRM session identity mismatch.' }, { status: 403 });
     }
 
-    const { data: roles } = await supabase
-      .from('user_roles')
-      .select('role_id')
-      .eq('user_id', session.user.id);
-
-    const userRoles = (roles || []).map((r) => r.role_id).filter(Boolean);
-
-    // 2. Mint the dedicated, audience-bound MCP token
     const mcpToken = mintMcpSessionToken(
-      session.user.id,
-      session.user.email || '',
+      verifiedUser.userId,
+      verifiedUser.email,
       session.access_token
     );
-
-    const expiresAt = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
+    const expiresAt = getMcpSessionTokenExpiry(mcpToken).toISOString();
 
     return NextResponse.json({
       success: true,
@@ -79,13 +61,14 @@ export async function POST(req: NextRequest) {
       user: {
         id: session.user.id,
         email: session.user.email,
-        name: profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : session.user.email,
-        roles: userRoles,
+        name: verifiedUser.fullName,
+        roles: verifiedUser.roles,
       },
       mcpServerUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://finlonexa-crm.vercel.app'}/api/mcp`,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Token minting failed';
-    return NextResponse.json({ error: message }, { status: 500 });
+    const denied = /invalid|expired|inactive|role|profile|permission|authentication/i.test(message);
+    return NextResponse.json({ error: denied ? 'CRM session is not authorized for MCP access.' : 'Token minting failed.' }, { status: denied ? 403 : 500 });
   }
 }

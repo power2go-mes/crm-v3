@@ -4,9 +4,10 @@
 
 - **Local service:** PASS. The existing MCP server started without configuration changes; `/health` reports ONLINE and protected-resource metadata returns HTTP 200.
 - **Local configuration:** PASS for presence of `MCP_JWT_SECRET`, Supabase URL, and publishable key. This does not verify deployment secret-manager configuration.
-- **Authenticated read-only MCP session:** BLOCKED. The approved Chrome connection timed out before session access. All 15 locally configured isolated test identities returned invalid credentials. No authenticated MCP initialization, `crm_whoami`, permission listing, tool listing, or five-account read was claimed.
-- **Current automated checks:** 20 focused MCP tests, MCP build, full web TypeScript, production web build, and read-only six-role dashboard aggregate verification passed after commit `b6f8d88`. Anonymous aggregate execution was denied.
-- **Deployment:** BLOCKED until the deployed MCP signing secret and service endpoint are checked in the deployment environment. Historical acceptance below predates the December hardening and does not replace a current authenticated session test.
+- **Authenticated read-only MCP session:** PASS on 2026-12-07 using the existing signed-in CRM browser session. The local `http://127.0.0.1:3005/mcp` initialization returned `Mcp-Session-Id`; subsequent calls returned the authenticated identity (Sarah Admin), 111 permissions, 17 visible tools, and five accounts with `limit: 5`. The web `/api/mcp` endpoint passed the same read-only sequence. No token or account contents were printed.
+- **Test identity maintenance:** All 15 configured test users still exist and are confirmed, but all passwords in the local isolated test credential file fail sign-in. The browser session supplied acceptance without changing account credentials. Update that local test credential file through the normal account-owner workflow before relying on password-based automation again.
+- **Current automated checks:** 20 focused MCP tests, two web MCP route tests, MCP build, full web TypeScript, focused ESLint, production web build, and read-only six-role dashboard aggregate verification passed. Anonymous aggregate execution was denied.
+- **Deployment:** BLOCKED until the deployed MCP signing secret and service endpoint are checked in the deployment environment. Local acceptance does not establish production configuration.
 
 **Audit date:** 2026-11-26  
 **Historical status:** DEVELOPMENT ACCEPTANCE PASSED ON 2026-11-26; current authenticated acceptance remains blocked as stated above.

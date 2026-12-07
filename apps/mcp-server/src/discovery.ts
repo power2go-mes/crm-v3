@@ -1,0 +1,16 @@
+import type { AuthenticatedUserContext } from './auth';
+
+export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): boolean {
+  const permissions: Record<string, string> = {
+    crm_list_leads: 'leads.view', crm_get_lead: 'leads.view', crm_create_lead: 'leads.create',
+    crm_update_lead: 'leads.update', crm_list_accounts: 'accounts.view',
+    crm_list_contacts: 'contacts.view', crm_list_opportunities: 'opportunities.view',
+    crm_create_opportunity: 'opportunities.create', crm_list_my_tasks: 'tasks.view',
+    crm_create_task: 'tasks.create', crm_get_dashboard_summary: 'dashboard.view',
+    crm_admin_list_roles: 'roles.manage',
+  };
+  if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
+  if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
+  if (name === 'crm_prepare_delete_record' || name === 'crm_execute_delete_record') return ['leads.delete', 'accounts.delete', 'contacts.delete', 'opportunities.delete'].some(p => ctx.permissions.includes(p));
+  return Boolean(permissions[name] && ctx.permissions.includes(permissions[name]));
+}

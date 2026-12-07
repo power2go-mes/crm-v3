@@ -27,6 +27,8 @@ export default function McpSettingsPage() {
   const [copiedToken, setCopiedToken] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
+  const [connectionCheck, setConnectionCheck] = useState<string | null>(null);
 
   // Generate / Rotate Token
   const handleGenerateToken = async () => {
@@ -42,6 +44,7 @@ export default function McpSettingsPage() {
       }
       setToken(data.token);
       setExpiresAt(data.expiresAt);
+      setConnectionCheck(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error generating token');
     } finally {
@@ -79,6 +82,66 @@ export default function McpSettingsPage() {
     null,
     2
   );
+
+  const displayConfig = clientJsonConfig.replace(token || '<YOUR_MCP_TOKEN>', '<YOUR_MCP_TOKEN>');
+
+  const handleTestConnection = async () => {
+    if (!token) return;
+    setIsTesting(true);
+    setError(null);
+    setConnectionCheck(null);
+    try {
+      const localHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      const endpoint = localHost ? 'http://127.0.0.1:3005/mcp' : '/api/mcp';
+      let sessionId: string | null = null;
+      let requestId = 0;
+      const request = async (method: string, params?: Record<string, unknown>) => {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'Mcp-Protocol-Version': '2025-03-26', ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}) },
+          body: JSON.stringify({ jsonrpc: '2.0', id: ++requestId, method, params }),
+          cache: 'no-store',
+        });
+        sessionId = response.headers.get('Mcp-Session-Id') || sessionId;
+        const body = await response.json();
+        if (!response.ok || body.error || body.result?.isError) throw new Error(`${method} failed`);
+        return body.result;
+      };
+      const readTool = async (name: string, args: Record<string, unknown> = {}) => {
+        const result = await request('tools/call', { name, arguments: args });
+        const content = result?.content?.find((item: { type: string }) => item.type === 'text')?.text;
+        if (!content) throw new Error(`${name} returned no result`);
+        return JSON.parse(content);
+      };
+      const initialized = await request('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'finlonexa-crm-self-check', version: '1' } });
+      if (initialized?.protocolVersion !== '2025-03-26') throw new Error('Protocol mismatch');
+      if (localHost && !sessionId) throw new Error('MCP session header missing');
+      if (sessionId) {
+        const notification = await fetch(endpoint, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'Mcp-Protocol-Version': '2025-03-26', 'Mcp-Session-Id': sessionId },
+          body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+          cache: 'no-store',
+        });
+        if (!notification.ok) throw new Error('MCP session initialization failed');
+      }
+      const identity = await readTool('crm_whoami');
+      const permissions = await readTool('crm_get_my_permissions');
+      const tools = await request('tools/list');
+      if (!Array.isArray(tools?.tools) || !Array.isArray(permissions?.permissions)) throw new Error('Invalid MCP response');
+      let accountResult = 'Account read unavailable for this role';
+      if (tools.tools.some((tool: { name: string }) => tool.name === 'crm_list_accounts')) {
+        const accounts = await readTool('crm_list_accounts', { limit: 5 });
+        if (!Array.isArray(accounts)) throw new Error('Invalid account response');
+        accountResult = `${accounts.length} accounts returned (limit 5)`;
+      }
+      setConnectionCheck(`${localHost ? 'Local MCP' : 'Web MCP'} connected as ${identity.fullName || identity.primaryRole}: ${tools.tools.length} visible tools, ${permissions.permissions.length} permissions. ${accountResult}.`);
+    } catch {
+      setError('MCP connection check failed. Verify the signed-in session, permissions, and server configuration.');
+    } finally {
+      setIsTesting(false);
+    }
+  };
 
   return (
     <PageContainer>
@@ -119,6 +182,8 @@ export default function McpSettingsPage() {
           </div>
         )}
 
+        {connectionCheck && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">{connectionCheck}</div>}
+
         {/* Token Display Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
@@ -153,7 +218,7 @@ export default function McpSettingsPage() {
             <div className="space-y-3 pt-2">
               <div className="relative">
                 <input
-                  type="text"
+                  type="password"
                   readOnly
                   value={token}
                   className="w-full pl-3 pr-24 py-2.5 font-mono text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none select-all"
@@ -189,6 +254,9 @@ export default function McpSettingsPage() {
                   className="text-xs text-slate-600 hover:text-[#4361ee] font-semibold underline underline-offset-2 transition"
                 >
                   Rotate this token now
+                </button>
+                <button type="button" onClick={handleTestConnection} disabled={isTesting} className="rounded-lg border border-indigo-200 px-3 py-1.5 font-semibold text-[#4361ee] hover:bg-indigo-50 disabled:opacity-50">
+                  {isTesting ? 'Checking connection…' : 'Test MCP Connection'}
                 </button>
               </div>
             </div>
@@ -239,7 +307,7 @@ export default function McpSettingsPage() {
           </div>
 
           <div className="relative rounded-xl bg-slate-900 p-4 font-mono text-xs text-slate-200 overflow-x-auto shadow-inner">
-            <pre className="overflow-x-auto">{clientJsonConfig}</pre>
+            <pre className="overflow-x-auto">{displayConfig}</pre>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 text-xs">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateMcpRequest, type AuthenticatedUserContext } from '@finlonexa/mcp-server/auth';
 import { crmTools, type ToolDefinition } from '@finlonexa/mcp-server/tools';
+import { canDiscoverTool } from '@finlonexa/mcp-server/discovery';
 import { checkRateLimit, recordAudit } from '@finlonexa/mcp-server/guardrails';
 
 export const runtime = 'nodejs';
@@ -109,7 +110,7 @@ export async function POST(req: NextRequest) {
     if (method === 'tools/list') {
       responses.push(
         jsonRpcSuccess(id, {
-          tools: crmTools.map((t: ToolDefinition) => ({
+          tools: crmTools.filter((t: ToolDefinition) => canDiscoverTool(userCtx, t.name)).map((t: ToolDefinition) => ({
             name: t.name,
             description: t.description,
             inputSchema: t.inputSchema,
@@ -129,6 +130,9 @@ export async function POST(req: NextRequest) {
         const tool = crmTools.find((candidate: ToolDefinition) => candidate.name === toolName);
         if (!tool) {
           throw new Error(`Tool "${toolName}" not found in FINLONEXA CRM tool catalog.`);
+        }
+        if (!canDiscoverTool(userCtx, toolName)) {
+          throw new Error('Access Denied: Tool is unavailable for your CRM permissions.');
         }
 
         const result = await tool.handler(args, userCtx);
@@ -171,7 +175,11 @@ export async function POST(req: NextRequest) {
             status,
           });
         } catch {
-          // Failure recording audit
+          responses.push(jsonRpcSuccess(id, {
+            isError: true,
+            content: [{ type: 'text', text: 'Tool failed and its audit could not be saved. Any partial effects are unverified; inspect CRM before retrying.' }],
+          }));
+          continue;
         }
 
         responses.push(
