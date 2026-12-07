@@ -1,7 +1,15 @@
 # FINLONEXA CRM v3 - Current MCP Status
 
+## 2026-12-07 acceptance checkpoint
+
+- **Local service:** PASS. The existing MCP server started without configuration changes; `/health` reports ONLINE and protected-resource metadata returns HTTP 200.
+- **Local configuration:** PASS for presence of `MCP_JWT_SECRET`, Supabase URL, and publishable key. This does not verify deployment secret-manager configuration.
+- **Authenticated read-only MCP session:** BLOCKED. The approved Chrome connection timed out before session access. All 15 locally configured isolated test identities returned invalid credentials. No authenticated MCP initialization, `crm_whoami`, permission listing, tool listing, or five-account read was claimed.
+- **Current automated checks:** 20 focused MCP tests, MCP build, full web TypeScript, production web build, and read-only six-role dashboard aggregate verification passed after commit `b6f8d88`. Anonymous aggregate execution was denied.
+- **Deployment:** BLOCKED until the deployed MCP signing secret and service endpoint are checked in the deployment environment. Historical acceptance below predates the December hardening and does not replace a current authenticated session test.
+
 **Audit date:** 2026-11-26  
-**Overall status:** VERIFIED & HARDENED (DEVELOPMENT ACCEPTANCE PASSED)
+**Historical status:** DEVELOPMENT ACCEPTANCE PASSED ON 2026-11-26; current authenticated acceptance remains blocked as stated above.
 
 ## Architecture and runtime
 

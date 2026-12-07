@@ -48,7 +48,7 @@ Response:
 {
   "token_type": "Bearer",
   "access_token": "<MCP_BROKER_TOKEN>",
-  "expires_in": 28800,
+  "expires_in": 3600,
   "scope": "crm:read crm:write",
   "user": {
     "id": "<user-uuid>",
@@ -58,6 +58,7 @@ Response:
   }
 }
 ```
+`expires_in` is an upper bound: a broker token expires sooner when the underlying CRM user session expires sooner. The broker token contains an encrypted delegated session, and clients must treat it as a secret.
 
 ---
 
