@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/exports/csv-download';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -128,21 +129,13 @@ export default function CampaignsPage() {
       c.campaign_type || '',
       c.status || '',
       c.status === 'in_progress' || c.status === 'planned' ? 'Yes' : 'No',
-      c.expected_revenue || '',
-      c.budget_cost || '',
+      c.expected_revenue ?? '',
+      c.budget_cost ?? '',
       c.start_date || '',
       c.end_date || '',
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.map((val) => `"${val}"`).join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
-    link.download = `campaigns_export_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`campaigns_export_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   const activeFilterCount =

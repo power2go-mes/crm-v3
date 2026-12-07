@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/exports/csv-download';
 import { useState, useMemo, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -164,27 +165,8 @@ function CustomReportBuilderContent() {
   const handleExportCSV = () => {
     if (!execResult || !execResult.rows || execResult.rows.length === 0) return;
     const cols = selectedColumns.length > 0 ? selectedColumns : availableColumns.map((c) => c.key);
-    const headers = cols.join(',');
-    const rows = execResult.rows.map((row) =>
-      cols
-        .map((col) => {
-          const val = row[col];
-          if (val === null || val === undefined) return '""';
-          const str = String(val).replace(/"/g, '""');
-          return `"${str}"`;
-        })
-        .join(',')
-    );
-
-    const csvContent = [headers, ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `${name.toLowerCase().replace(/\s+/g, '_')}_export.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const rows = execResult.rows.map(row => cols.map(col => row[col]));
+    downloadCsv(`${name.toLowerCase().replace(/\s+/g, '_')}_export.csv`, cols, rows);
   };
 
   const handleExportPDF = () => {

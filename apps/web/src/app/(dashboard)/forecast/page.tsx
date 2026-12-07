@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/exports/csv-download';
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { PageContainer } from '@/components/shell/page-container';
@@ -241,17 +242,7 @@ export default function ForecastPage() {
         ];
       });
 
-      const csvContent =
-        'data:text/csv;charset=utf-8,' +
-        [headers.join(','), ...rows.map((e) => e.map((val) => `"${val}"`).join(','))].join('\n');
-
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
-      link.setAttribute('download', `finlonexa_forecast_report_${new Date().toISOString().slice(0, 10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      downloadCsv(`finlonexa_forecast_report_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     } finally {
       setIsExporting(false);
     }

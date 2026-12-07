@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/exports/csv-download';
 import React, { useState } from 'react';
 import { PageContainer } from '@/components/shell/page-container';
 import { PermissionGate } from '@/components/auth/permission-gate';
@@ -111,15 +112,7 @@ export default function CallsPage() {
       c.assigned_to?.first_name ? `${c.assigned_to.first_name} ${c.assigned_to.last_name}` : '',
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.map((val) => `"${val}"`).join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
-    link.download = `calls_export_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`calls_export_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   const columns: ColumnDef<CallWithRelations>[] = [

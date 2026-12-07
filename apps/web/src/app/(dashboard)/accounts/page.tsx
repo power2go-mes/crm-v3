@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadCsv } from '@/lib/exports/csv-download';
 import React, { useState } from 'react';
 import { PageContainer } from '@/components/shell/page-container';
 import { PermissionGate } from '@/components/auth/permission-gate';
@@ -126,21 +127,13 @@ export default function AccountsPage() {
       a.name || '',
       a.industry || '',
       a.account_source || '',
-      a.annual_revenue || '',
+      a.annual_revenue ?? '',
       a.contact_number || '',
       a.website || '',
       a.created_at || '',
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.map((val) => `"${val}"`).join(','))].join('\n');
-    const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
-    link.download = `accounts_export_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`accounts_export_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
   };
 
   const activeFilterCount =
