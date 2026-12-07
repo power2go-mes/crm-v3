@@ -19,15 +19,15 @@ export function LeadDetailTabs({ lead, onEdit }: LeadDetailTabsProps) {
   const [activeTab, setActiveTab] = useState<TabType>('details');
 
   return (
-    <div className="space-y-6">
-      <div className="flex overflow-x-auto border-b border-slate-200 bg-white px-3" aria-label="Lead sections">
+    <div className="space-y-3">
+      <div className="flex overflow-x-auto gap-1 rounded-xl border border-stone-200 bg-white p-1.5" aria-label="Lead sections">
         {([
           ['details', 'Details'], ['activity', 'Activity'], ['related', 'Related Lists'],
           ['notes', 'Notes & Attachments'], ['history', 'History'],
         ] as const).map(([id, label]) => (
           <button key={id} type="button" aria-pressed={activeTab === id}
             onClick={() => setActiveTab(id)}
-            className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium ${activeTab === id ? 'border-indigo-100 text-[#4361ee]' : 'border-transparent text-slate-700 hover:text-[#4361ee]'}`}>
+            className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-600 ${activeTab === id ? 'bg-indigo-50 text-indigo-800' : 'text-stone-700 hover:bg-stone-100'}`}>
             {label}
           </button>
         ))}

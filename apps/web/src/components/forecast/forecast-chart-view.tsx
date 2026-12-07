@@ -102,6 +102,7 @@ export function ForecastChartView({
         instance = echarts.init(element);
         const circular = kind === 'pie' || kind === 'donut' || kind === 'funnel';
         instance.setOption({
+          textStyle: { fontFamily: 'Montserrat' },
           color: ['#a5b4fc', '#818cf8', '#c4b5fd', '#93c5fd'],
           tooltip: { trigger: circular ? 'item' : 'axis' },
           legend: { bottom: 0, type: 'scroll' },
@@ -149,17 +150,17 @@ export function ForecastChartView({
   }, [points, kind, group, value]);
 
   return (
-    <div className="space-y-4 bg-[#f7f9fc] min-h-[690px] p-4">
+    <div className="min-h-[630px] space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="self-center text-base font-medium text-slate-900">Chart view</h2>
-        <div className="flex flex-wrap gap-4 text-sm text-slate-500">
+        <h2 className="self-center text-lg font-semibold text-slate-900">Chart view</h2>
+        <div className="flex flex-wrap gap-3 text-xs font-medium text-slate-600">
           <label className="grid gap-1">
             X-axis (Group by)
             <select
               aria-label="X-axis (Group by)"
               value={group}
               onChange={(e) => setGroup(e.target.value)}
-              className="min-w-48 rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs focus:outline-2 focus:outline-indigo-500 text-slate-900"
             >
               {dimensions.map(([key, label]) => (
                 <option key={key} value={key}>
@@ -174,7 +175,7 @@ export function ForecastChartView({
               aria-label="Y-axis (Value)"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              className="min-w-48 rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs focus:outline-2 focus:outline-indigo-500 text-slate-900"
             >
               {valueOptions.map(([key, label]) => (
                 <option key={key} value={key}>
@@ -189,7 +190,7 @@ export function ForecastChartView({
               aria-label="Chart type"
               value={kind}
               onChange={(e) => setKind(e.target.value as Kind)}
-              className="min-w-48 rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs focus:outline-2 focus:outline-indigo-500 text-slate-900"
             >
               {kinds.map((k) => (
                 <option key={k} value={k}>

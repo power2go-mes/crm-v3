@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { PageContainer } from '@/components/shell/page-container';
 import { PermissionGate } from '@/components/auth/permission-gate';
 import { ListToolbar } from '@/components/ui/data-grid/list-toolbar';
+import { ViewSummaryCards } from '@/components/ui/data-grid/view-summary-cards';
 import { BulkActionBar } from '@/components/ui/data-grid/bulk-action-bar';
 import { PaginationBar } from '@/components/ui/data-grid/pagination-bar';
 import { DataGrid, type ColumnDef } from '@/components/ui/data-grid/data-grid';
@@ -29,6 +30,8 @@ import {
   Globe,
   DollarSign,
   Phone,
+  ShieldCheck,
+  Briefcase,
 } from 'lucide-react';
 
 const defaultFilters: AccountFilterState = {
@@ -60,7 +63,7 @@ export default function AccountsPage() {
   const [editingAccount, setEditingAccount] = useState<AccountWithRelations | null>(null);
 
   // Queries & Mutations
-  const { data, isLoading, refetch } = useAccounts({
+  const { data, isLoading, isError, refetch } = useAccounts({
     page,
     pageSize,
     search: searchTerm,
@@ -336,6 +339,13 @@ export default function AccountsPage() {
             />
           </div>
 
+          <ViewSummaryCards isLoading={isLoading} isError={isError} cards={[
+            { label: 'Total Accounts', value: totalCount.toLocaleString(), icon: Building2 },
+            { label: 'Page Annual Revenue', value: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(accounts.reduce((sum, account) => sum + (Number(account.annual_revenue) || 0), 0)), icon: DollarSign, featured: true },
+            { label: 'Enterprise on Page', value: String(accounts.filter(account => (account.account_type ?? '').toLowerCase().includes('enterprise') || Number(account.annual_revenue) >= 500000).length), icon: ShieldCheck },
+            { label: 'Mid-Market on Page', value: String(accounts.filter(account => { const revenue = Number(account.annual_revenue) || 0; return !((account.account_type ?? '').toLowerCase().includes('enterprise') || revenue >= 500000) && ((account.account_type ?? '').toLowerCase().includes('mid') || revenue >= 100000); }).length), icon: Briefcase },
+          ]} />
+
           <BulkActionBar
             selectedCount={selectedIds.length}
             totalCount={totalCount}
@@ -348,6 +358,7 @@ export default function AccountsPage() {
           {viewMode === 'table' && (
             <>
               <DataGrid
+                mobileLayout="cards"
                 columns={columns}
                 data={accounts}
                 keyExtractor={(a) => a.id}
@@ -377,6 +388,7 @@ export default function AccountsPage() {
             <AccountKanbanBoard
               accounts={accounts}
               isLoading={isLoading}
+              showSummary={false}
             />
           )}
         </div>

@@ -6,6 +6,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { PermissionGate } from '@/components/auth/permission-gate';
 import { PageContainer } from '@/components/shell/page-container';
 import { ListToolbar } from '@/components/ui/data-grid/list-toolbar';
+import { ViewSummaryCards } from '@/components/ui/data-grid/view-summary-cards';
 import { BulkActionBar } from '@/components/ui/data-grid/bulk-action-bar';
 import { PaginationBar } from '@/components/ui/data-grid/pagination-bar';
 import { DataGrid, type ColumnDef } from '@/components/ui/data-grid/data-grid';
@@ -13,7 +14,8 @@ import { CampaignForm } from '@/components/campaigns/campaign-form';
 import { CampaignFilterPanel } from '@/components/campaigns/campaign-filter-panel';
 import { CampaignChartView } from '@/components/campaigns/campaign-chart-view';
 import { CampaignSplitView } from '@/components/campaigns/campaign-split-view';
-import { CampaignKanbanBoard } from '@/components/campaigns/campaign-kanban-board';
+import { CampaignKanbanBoard, normalizeCampaignBoardStatus } from '@/components/campaigns/campaign-kanban-board';
+import { moveCampaignStage } from './actions';
 import type { ViewMode } from '@/types/leads';
 import {
   useCampaignsList,
@@ -32,6 +34,8 @@ import {
   Trash2,
   Calendar,
   CheckCircle2,
+  DollarSign,
+  PlayCircle,
   XCircle,
 } from 'lucide-react';
 
@@ -337,6 +341,13 @@ export default function CampaignsPage() {
             />
           </div>
 
+          <ViewSummaryCards isLoading={isLoading} isError={isError} cards={[
+            { label: 'Total Campaigns', value: totalCount.toLocaleString(), icon: Megaphone },
+            { label: 'Page Expected Revenue', value: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(campaigns.reduce((sum, campaign) => sum + (Number(campaign.expected_revenue) || 0), 0)), icon: DollarSign, featured: true },
+            { label: 'Active on Page', value: String(campaigns.filter(campaign => normalizeCampaignBoardStatus(campaign.status) === 'active').length), icon: PlayCircle },
+            { label: 'Completed on Page', value: String(campaigns.filter(campaign => normalizeCampaignBoardStatus(campaign.status) === 'completed').length), icon: CheckCircle2 },
+          ]} />
+
           <BulkActionBar
             selectedCount={selectedIds.length}
             totalCount={totalCount}
@@ -356,6 +367,7 @@ export default function CampaignsPage() {
           {viewMode === 'table' && (
             <>
               <DataGrid
+                mobileLayout="cards"
                 columns={columns}
                 data={campaigns}
                 keyExtractor={(c) => c.id}
@@ -383,11 +395,11 @@ export default function CampaignsPage() {
 
           {viewMode === 'card' && (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {campaigns.map((c) => (
-                  <article key={c.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <article key={c.id} className="flex min-h-56 min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm">
                     <div className="flex items-start justify-between gap-2">
-                      <Link href={`/campaigns/${c.id}`} className="text-base font-semibold text-slate-900 hover:text-[#4361ee] transition truncate">
+                      <Link href={`/campaigns/${c.id}`} className="line-clamp-2 min-w-0 text-base font-semibold leading-snug text-slate-950 hover:text-indigo-700">
                         {c.campaign_name}
                       </Link>
                       {getStatusBadge(c.status)}
@@ -412,15 +424,15 @@ export default function CampaignsPage() {
                         </span>
                       </div>
                     </div>
-                    <div className="mt-4 flex justify-end gap-3 border-t border-slate-100 pt-3 text-sm">
-                      <Link href={`/campaigns/${c.id}`} className="text-[#4361ee] hover:text-[#4361ee] font-medium">
-                        View
+                    <div className="mt-auto flex gap-4 border-t border-slate-100 pt-4 text-sm">
+                      <Link href={`/campaigns/${c.id}`} className="font-medium text-indigo-700 hover:underline">
+                        View details
                       </Link>
                       {hasPermission('campaigns.update') && (
                         <button
                           type="button"
                           onClick={() => setEditingCampaign(c as unknown as CampaignRecord)}
-                          className="text-[#4361ee] hover:text-[#4361ee] font-medium"
+                          className="font-medium text-indigo-700 hover:underline"
                         >
                           Edit
                         </button>
@@ -449,6 +461,13 @@ export default function CampaignsPage() {
             <CampaignKanbanBoard
               campaigns={campaigns}
               isLoading={isLoading}
+              showSummary={false}
+              canUpdate={hasPermission('campaigns.update')}
+              onStatusChange={async (id, status) => {
+                const result = await moveCampaignStage(id, status);
+                if (result.error) throw new Error(result.error);
+                await refetch();
+              }}
             />
           )}
 

@@ -2,6 +2,38 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: Montserrat;
+  src: url('/fonts/Montserrat-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Montserrat;
+  src: url('/fonts/Montserrat-Medium.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Montserrat;
+  src: url('/fonts/Montserrat-SemiBold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Montserrat;
+  src: url('/fonts/Montserrat-Bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700 900;
+  font-display: swap;
+}
+
 :root {
   --background: #f4f6fa;
   --foreground: #1e293b;
@@ -25,38 +57,14 @@
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: Montserrat, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Restrained route entrance for the shared CRM page container. */
-.page-transition {
-  animation: page-enter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-    filter: blur(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-@keyframes content-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+/* Page containers stay in the normal stacking context so fixed dialogs cover the header. */
+main [class~="fixed"][class~="inset-0"] {
+  margin-top: 0 !important;
 }
 
 @keyframes scroll-reveal {
@@ -94,10 +102,43 @@ body {
   animation: spin 1s linear infinite, loader-aura 2.4s ease-in-out infinite;
 }
 
+@keyframes route-progress {
+  0% { transform: scaleX(0.04); }
+  65% { transform: scaleX(0.72); }
+  100% { transform: scaleX(0.9); }
+}
+
+.crm-route-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 9999;
+  height: 3px;
+  background: linear-gradient(90deg, #4361ee, #8498ff, #4361ee);
+  box-shadow: 0 2px 12px rgb(67 97 238 / 30%);
+  transform-origin: left;
+  animation: route-progress 1.8s cubic-bezier(.2,.7,.2,1) forwards;
+  pointer-events: none;
+}
+
+.crm-nav-item:hover:not([aria-current="page"]) {
+  box-shadow: inset 2px 0 0 #4361ee;
+}
+
+.crm-nav-item:focus-visible,
+.crm-shell-control:focus-visible {
+  outline: 2px solid #4361ee;
+  outline-offset: 2px;
+}
+
+.crm-shell-control {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.crm-shell-control:hover {
+  box-shadow: 0 4px 14px rgb(67 97 238 / 10%);
+}
+
 @supports (animation-timeline: view()) {
-  .page-transition section,
-  .page-transition article,
-  .page-transition .grid > *,
   .page-transition [data-scroll-reveal] {
     animation: scroll-reveal linear both;
     animation-timeline: view();
@@ -105,14 +146,6 @@ body {
   }
 }
 
-.page-transition > * {
-  animation: content-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.page-transition > :nth-child(1) { animation-delay: 40ms; }
-.page-transition > :nth-child(2) { animation-delay: 90ms; }
-.page-transition > :nth-child(3) { animation-delay: 140ms; }
-.page-transition > :nth-child(4) { animation-delay: 190ms; }
 
 .crm-loading-skeleton .bg-slate-100,
 .crm-loading-skeleton .bg-slate-200 {
@@ -156,15 +189,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .page-transition,
   .page-transition > *,
-  .page-transition section,
-  .page-transition article,
-  .page-transition .grid > *,
   .page-transition [data-scroll-reveal],
   .crm-loading-skeleton .bg-slate-100,
   .crm-loading-skeleton .bg-slate-200,
   .crm-loading-spinner {
     animation: none !important;
     filter: none !important;
+    transform: none !important;
+  }
+
+  .crm-route-progress {
+    animation: none !important;
     transform: none !important;
   }
 }

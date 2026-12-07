@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { PageContainer } from '@/components/shell/page-container';
 import { PermissionGate } from '@/components/auth/permission-gate';
 import { ListToolbar } from '@/components/ui/data-grid/list-toolbar';
+import { ViewSummaryCards } from '@/components/ui/data-grid/view-summary-cards';
 import { BulkActionBar } from '@/components/ui/data-grid/bulk-action-bar';
 import { PaginationBar } from '@/components/ui/data-grid/pagination-bar';
 import { DataGrid, type ColumnDef } from '@/components/ui/data-grid/data-grid';
@@ -30,6 +31,7 @@ import {
   Trash2,
   User,
   Star,
+  ShieldCheck,
 } from 'lucide-react';
 
 const defaultFilters: ContactFilterState = {
@@ -58,7 +60,7 @@ export default function ContactsPage() {
   const [editingContact, setEditingContact] = useState<ContactWithRelations | null>(null);
 
   // Queries & Mutations
-  const { data, isLoading, refetch } = useContacts({
+  const { data, isLoading, isError, refetch } = useContacts({
     page,
     pageSize,
     search: searchTerm,
@@ -325,6 +327,13 @@ export default function ContactsPage() {
           />
           </div>
 
+          <ViewSummaryCards isLoading={isLoading} isError={isError} cards={[
+            { label: 'Total Contacts', value: totalCount.toLocaleString(), icon: Users },
+            { label: 'Primary on Page', value: String(contacts.filter(contact => contact.is_primary).length), icon: Star, featured: true },
+            { label: 'Decision Makers on Page', value: String(contacts.filter(contact => !contact.is_primary && /director|vp|chief|head|manager|owner|founder/i.test(contact.title ?? '')).length), icon: ShieldCheck },
+            { label: 'Account Associated on Page', value: String(contacts.filter(contact => !contact.is_primary && !/director|vp|chief|head|manager|owner|founder/i.test(contact.title ?? '') && Boolean(contact.account?.name)).length), icon: Building2 },
+          ]} />
+
           <BulkActionBar
             selectedCount={selectedIds.length}
             totalCount={totalCount}
@@ -338,11 +347,13 @@ export default function ContactsPage() {
             <ContactKanbanBoard
               contacts={contacts}
               isLoading={isLoading}
+              showSummary={false}
               onContactClick={(c) => setEditingContact(c)}
             />
           ) : (
             <>
               <DataGrid
+                mobileLayout="cards"
                 columns={columns}
                 data={contacts}
                 keyExtractor={(c) => c.id}

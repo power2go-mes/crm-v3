@@ -139,7 +139,7 @@ export default function OpportunityDetailPage({ params }: OpportunityDetailPageP
 
   if (isLoading) {
     return (
-      <PageContainer maxWidth="full" className="min-h-full bg-[#f7f9fc]">
+      <PageContainer maxWidth="full" className="min-h-full bg-background">
         <div className="space-y-4 animate-pulse">
           <div className="h-6 bg-slate-200 rounded w-48" />
           <div className="h-28 bg-white rounded-xl" />
@@ -152,7 +152,7 @@ export default function OpportunityDetailPage({ params }: OpportunityDetailPageP
 
   if (error || !opp) {
     return (
-      <PageContainer maxWidth="full" className="min-h-full bg-[#f7f9fc]">
+      <PageContainer maxWidth="full" className="min-h-full bg-background">
         <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl space-y-4">
           <AlertCircle className="h-10 w-10 text-red-500 mx-auto" />
           <h2 className="text-lg font-bold text-slate-900">Opportunity Not Found</h2>
@@ -178,7 +178,7 @@ export default function OpportunityDetailPage({ params }: OpportunityDetailPageP
     CLOSED_LOST_REASONS.find((r) => r.id === opp.lost_reason)?.label || opp.lost_reason;
 
   return (
-    <PageContainer maxWidth="full" className="min-h-full bg-[#f7f9fc]">
+    <PageContainer maxWidth="full" className="min-h-full bg-background">
       {/* Breadcrumb Header */}
       <div className="flex items-center justify-between mb-4 text-sm">
         <Link
@@ -498,7 +498,7 @@ export default function OpportunityDetailPage({ params }: OpportunityDetailPageP
               <button
                 type="button"
                 onClick={() => setIsEditModalOpen(true)}
-                className="rounded bg-[#e3e5f7] px-4 py-2 text-[#737bc5] font-medium hover:bg-[#d8dbf3] transition"
+                className="rounded-xl bg-[#eef2ff] px-4 py-2 text-sm font-semibold text-[#4361ee] transition hover:bg-indigo-100"
               >
                 Edit Details
               </button>

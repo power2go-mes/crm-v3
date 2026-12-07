@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -11,11 +11,10 @@ import {
   CalendarDays,
   Contact,
   Handshake,
+  GripVertical,
   Layers3,
   Megaphone,
-  MoreHorizontal,
   TrendingUp,
-  ArrowUpRight,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -45,58 +44,38 @@ const kpiPresentation = {
     href: '/accounts',
     icon: Building2,
     sub: 'Total Accounts',
-    delta: '+17%',
     iconBg: 'bg-[#eef2ff] text-[#4361ee]',
+    isHero: false,
+  },
+  'Total Campaigns': {
+    href: '/campaigns',
+    icon: Layers3,
+    sub: 'Total Campaigns',
+    iconBg: 'bg-amber-50 text-amber-600',
     isHero: false,
   },
   'Total Contacts': {
     href: '/contacts',
     icon: Contact,
-    sub: 'Active Contacts',
-    delta: '+20%',
+    sub: 'Total Contacts',
     iconBg: 'bg-white/20 text-white',
-    isHero: true, // CRMHUB Blue Hero Card
+    isHero: true,
   },
   'Total Leads': {
     href: '/leads',
     icon: Layers3,
-    sub: 'Acquisition Leads',
-    delta: '+25%',
+    sub: 'Total Leads',
     iconBg: 'bg-[#fff1f2] text-[#ff6b6b]',
     isHero: false,
   },
   'Total Opportunities': {
     href: '/opportunities',
     icon: Handshake,
-    sub: 'Sales Pipeline',
-    delta: '+35%',
+    sub: 'Total Opportunities',
     iconBg: 'bg-[#e6fbf4] text-[#06d6a0]',
     isHero: false,
   },
 } as const;
-
-const homeChartTitles: Record<string, { title: string; subtitle: string }> = {
-  'opportunities.lead_source': {
-    title: 'Opportunities by lead source',
-    subtitle: 'Channel breakdown',
-  },
-  'leads.lead_source': {
-    title: 'Opportunities by user',
-    subtitle: 'Your monthly statistics',
-  },
-  'leads.status': {
-    title: 'Sales Pipeline',
-    subtitle: 'Stage progression',
-  },
-  'accounts.account_type': {
-    title: 'Accounts by Industry / Type',
-    subtitle: 'Portfolio distribution',
-  },
-  'campaigns.campaign_type': {
-    title: 'Campaign Performance',
-    subtitle: 'Marketing outreach mix',
-  },
-};
 
 export function DashboardHome() {
   const { user, profile, permissions, roleIds, hasPermission, isLoading } = useAuth();
@@ -117,7 +96,6 @@ export function DashboardHome() {
   const [draft, setDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [timeFilter, setTimeFilter] = useState<'1D' | '1W' | '1M' | '1Y'>('1M');
 
   const instances = useRef(new Map<string, ECharts>());
   const dragged = useRef('');
@@ -161,9 +139,17 @@ export function DashboardHome() {
   });
 
   const tableLines = useRef(new Map<string, string[]>());
+  const [readyTables, setReadyTables] = useState<ReadonlySet<string>>(() => new Set());
   const registerTable = useCallback((id: string, lines: string[] | null) => {
     if (lines) tableLines.current.set(id, lines);
     else tableLines.current.delete(id);
+    setReadyTables((previous) => {
+      if (previous.has(id) === Boolean(lines)) return previous;
+      const next = new Set(previous);
+      if (lines) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }, []);
 
   const startDate =
@@ -171,14 +157,20 @@ export function DashboardHome() {
   const endDate = range === 'custom' ? to : null;
   const validDates = range !== 'custom' || (!!from && !!to && from <= to);
 
+  const metricCharts = useMemo(
+    () => data.data?.charts.map((chart) => chart.id === 'leads.lead_source' ? { ...chart, kind: 'horizontal_bar' } : chart) ?? [],
+    [data.data?.charts]
+  );
+
   const available = validDates
     ? sourceHomeBlocks(
-        data.data?.charts ?? [],
+        metricCharts,
         tableWidgets.filter((t) => hasPermission(t.module + '.view')).map((t) => ({ ...t, kind: 'table', status: 'ready', data: [] }))
       )
     : [];
   const order = draft ?? layout.data ?? [];
   const charts = orderedBlocks(available, order);
+  const tablesReady = charts.every((block) => block.kind !== 'table' || readyTables.has(block.id));
   const kpis = orderedBlocks(data.data?.kpis.map((k) => ({ ...k, id: 'kpi:' + k.title })) ?? [], order);
 
   async function save(reset = false) {
@@ -216,6 +208,15 @@ export function DashboardHome() {
   function move(id: string, target: string) {
     const ids = (draft ?? [...kpis.map((k) => k.id), ...charts.map((c) => c.id)]).filter((x) => x !== id);
     ids.splice(ids.indexOf(target), 0, id);
+    setDraft(ids);
+  }
+
+  function moveBy(id: string, offset: number) {
+    const ids = [...(draft ?? charts.map((block) => block.id))];
+    const index = ids.indexOf(id);
+    if (index < 0 || index + offset < 0 || index + offset >= ids.length) return;
+    ids.splice(index, 1);
+    ids.splice(index + offset, 0, id);
     setDraft(ids);
   }
 
@@ -269,29 +270,13 @@ export function DashboardHome() {
               </div>
             )}
 
-            {/* Quick Time Toggle (1D, 1W, 1M, 1Y) */}
-            <div className="hidden md:flex items-center bg-white p-1 rounded-xl border border-slate-200/70 shadow-2xs text-xs font-semibold">
-              {(['1D', '1W', '1M', '1Y'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTimeFilter(t)}
-                  className={`px-3 py-1 rounded-lg transition-all ${
-                    timeFilter === t ? 'bg-[#4361ee] text-white shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-
             {/* Actions */}
             <button
-              disabled={busy || data.isFetching || !data.data}
+              disabled={busy || data.isFetching || !data.data || !tablesReady}
               onClick={() => void pdf()}
               className="px-3.5 py-1.5 bg-white border border-slate-200/70 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl shadow-2xs transition"
             >
-              Export
+              {busy ? 'Preparing PDF…' : !tablesReady ? 'Loading tables…' : 'Export'}
             </button>
             <button
               disabled={data.isFetching}
@@ -300,20 +285,33 @@ export function DashboardHome() {
             >
               Refresh
             </button>
+            {draft === null ? (
+              <button type="button" disabled={!layout.isSuccess || !data.data} onClick={() => setDraft(charts.map((block) => block.id))} className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Reorder</button>
+            ) : (
+              <>
+                <button type="button" disabled={busy} onClick={() => void save()} className="rounded-xl bg-[#4361ee] px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Save layout</button>
+                <button type="button" disabled={busy} onClick={() => setDraft(null)} className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Cancel</button>
+                <button type="button" disabled={busy} onClick={() => void save(true)} className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Reset</button>
+              </>
+            )}
+            <Link href="/dashboards" className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">View all Dashboards</Link>
           </div>
         </div>
 
         {error && <p role="alert" className="text-xs font-semibold text-rose-600 mb-3">{error}</p>}
         {data.isFetching && <p role="status" className="text-xs text-slate-400 mb-3">Syncing data...</p>}
+        {data.isError && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Dashboard metrics are unavailable. <button type="button" className="underline" onClick={() => void data.refetch()}>Retry</button></p>}
+        {layout.isError && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Dashboard layout is unavailable. <button type="button" className="underline" onClick={() => void layout.refetch()}>Retry</button></p>}
+        {!validDates && <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Choose a valid custom date range.</p>}
+        {data.isPending && validDates && !data.isError && <p role="status" className="mb-4 text-sm text-slate-500">Loading dashboard metrics…</p>}
 
-        {/* CRMHUB 4-Card KPI Top Row with Cobalt Elevated Hero Card */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {kpis.slice(0, 4).map((k) => {
+        {/* Authorized CRM metrics */}
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {kpis.map((k) => {
             const config = kpiPresentation[k.title as keyof typeof kpiPresentation] || {
-              href: '/leads',
+              href: '/',
               icon: Layers3,
-              sub: 'Total',
-              delta: '+10%',
+              sub: k.title,
               iconBg: 'bg-[#eef2ff] text-[#4361ee]',
               isHero: false,
             };
@@ -325,29 +323,16 @@ export function DashboardHome() {
                 key={k.title}
                 className={`relative rounded-3xl p-5 flex flex-col justify-between transition-all duration-200 ${
                   isHero
-                    ? 'bg-gradient-to-tr from-[#3a5bf0] to-[#4361ee] text-white shadow-xl shadow-indigo-500/25 sm:-translate-y-2'
+                    ? 'bg-[#4361ee] text-white shadow-sm'
                     : 'bg-white border border-slate-100 shadow-2xs hover:shadow-md text-slate-800'
                 }`}
               >
-                {/* Card Top: Icon & Trend Delta */}
+                {/* Card icon */}
                 <div className="flex items-center justify-between mb-3">
                   <div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${config.iconBg}`}>
                     <Icon className="h-5 w-5" />
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                        isHero ? 'bg-white/20 text-white' : 'bg-slate-50 text-slate-500 border border-slate-100'
-                      }`}
-                    >
-                      <ArrowUpRight className="h-3 w-3" />
-                      {config.delta}
-                    </span>
-                    <button type="button" className={`p-1 rounded-lg ${isHero ? 'text-white/60 hover:text-white' : 'text-slate-300 hover:text-slate-600'}`}>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </button>
-                  </div>
                 </div>
 
                 {/* Card Bottom: Metric & Label */}
@@ -364,83 +349,26 @@ export function DashboardHome() {
           })}
         </div>
 
-        {/* CRMHUB 2-Column Split: Wave Area Chart + Donut Ring Chart */}
-        <div className="grid grid-cols-12 gap-5 mb-6">
-          {/* Main Wave Chart (Takes 7 or 8 columns on large screens) */}
-          <div className="col-span-12 lg:col-span-8 bg-white rounded-3xl border border-slate-100 shadow-2xs p-6 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Opportunities by user</h2>
-                <p className="text-xs text-slate-400">Your monthly performance statistics</p>
-              </div>
-
-              {/* Time pill switcher inside card header */}
-              <div className="flex items-center gap-2">
-                <div className="flex items-center bg-[#f4f6fa] p-1 rounded-xl text-[11px] font-bold">
-                  {(['1D', '1W', '1M', '1Y'] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setTimeFilter(t)}
-                      className={`px-2.5 py-1 rounded-lg transition-all ${
-                        timeFilter === t ? 'bg-[#4361ee] text-white shadow-2xs' : 'text-slate-400 hover:text-slate-800'
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-                <button type="button" className="p-1.5 text-slate-300 hover:text-slate-600 rounded-lg">
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Render First Matching Chart as Wave Line */}
-            {charts.length > 0 && (
-              <DashboardChart chart={charts[0] as any} register={register} />
-            )}
-          </div>
-
-          {/* CRMHUB Center-Labeled Donut Chart (Takes 4 or 5 columns on large screens) */}
-          <div className="col-span-12 lg:col-span-4 bg-white rounded-3xl border border-slate-100 shadow-2xs p-6 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Opportunities by lead source</h2>
-                <p className="text-xs text-slate-400">Acquisition breakdown</p>
-              </div>
-              <button type="button" className="p-1.5 text-slate-300 hover:text-slate-600 rounded-lg">
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Render Donut Chart */}
-            {charts.length > 1 ? (
-              <DashboardChart chart={{ ...(charts[1] as any), kind: 'donut' }} register={register} />
-            ) : charts.length > 0 ? (
-              <DashboardChart chart={{ ...(charts[0] as any), kind: 'donut' }} register={register} />
-            ) : null}
-          </div>
-        </div>
-
-        {/* CRMHUB Secondary Row: Rounded Column Bars & Pipeline Stage Area */}
-        <div className="grid grid-cols-12 gap-5 items-stretch">
-          {charts.slice(2).map((c) => {
-            const info = homeChartTitles[c.id] || { title: c.title, subtitle: 'Operational data' };
-
-            return (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {charts.map((c) => (
               <section
                 key={c.id}
-                className="col-span-12 md:col-span-6 rounded-3xl border border-slate-100 bg-white shadow-2xs p-6 min-h-[440px] flex flex-col overflow-hidden"
+                onDragOver={draft === null ? undefined : (event) => event.preventDefault()}
+                onDrop={draft === null ? undefined : (event) => {
+                  event.preventDefault();
+                  const id = event.dataTransfer.getData('text/plain');
+                  if (id && id === dragged.current && id !== c.id && charts.some((block) => block.id === id)) move(id, c.id);
+                  dragged.current = '';
+                }}
+                className="min-h-[400px] min-w-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-2xs flex flex-col overflow-hidden"
               >
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900">{info.title}</h2>
-                    <p className="text-xs text-slate-400">{info.subtitle}</p>
-                  </div>
-                  <button type="button" className="p-1.5 text-slate-300 hover:text-slate-600 rounded-lg">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
+                <div className="mb-4 flex items-start justify-between gap-2">
+                  <h2 className="text-base font-bold text-slate-900">{c.title}</h2>
+                  {draft !== null && <div className="flex shrink-0 items-center gap-1">
+                    <button type="button" aria-label={`Move ${c.title} earlier`} disabled={busy || charts[0]?.id === c.id} onClick={() => moveBy(c.id, -1)} className="rounded border border-slate-200 px-2 py-1 text-xs disabled:opacity-40">←</button>
+                    <button type="button" aria-label={`Move ${c.title} later`} disabled={busy || charts.at(-1)?.id === c.id} onClick={() => moveBy(c.id, 1)} className="rounded border border-slate-200 px-2 py-1 text-xs disabled:opacity-40">→</button>
+                    <span draggable title={`Drag ${c.title} to reorder`} onDragStart={(event) => { dragged.current = c.id; event.dataTransfer.setData('text/plain', c.id); event.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { dragged.current = ''; }} className="cursor-grab rounded border border-slate-200 p-1 text-slate-500 active:cursor-grabbing"><GripVertical className="size-4" /></span>
+                  </div>}
                 </div>
 
                 {c.kind === 'table' ? (
@@ -457,8 +385,7 @@ export function DashboardHome() {
                   <DashboardChart chart={c} register={register} />
                 )}
               </section>
-            );
-          })}
+          ))}
         </div>
       </PermissionGate>
     </PageContainer>

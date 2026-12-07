@@ -3,7 +3,10 @@
 import React, { useState } from 'react';
 import { PageContainer } from '@/components/shell/page-container';
 import { PermissionGate } from '@/components/auth/permission-gate';
+import { useAuth } from '@/components/providers/auth-provider';
 import { ListToolbar } from '@/components/ui/data-grid/list-toolbar';
+import { ViewSummaryCards } from '@/components/ui/data-grid/view-summary-cards';
+import { normalizeOpportunityStage } from '@/lib/forecast/forecast-utils';
 import { BulkActionBar } from '@/components/ui/data-grid/bulk-action-bar';
 import { PaginationBar } from '@/components/ui/data-grid/pagination-bar';
 import { DataGrid, type ColumnDef } from '@/components/ui/data-grid/data-grid';
@@ -21,6 +24,7 @@ import {
   useDeleteOpportunityMutation,
 } from '@/hooks/use-opportunities';
 import type { OpportunityWithRelations, OpportunityFilterState } from '@/types/opportunities';
+import { APPROVED_OPPORTUNITY_STAGES } from '@/types/opportunities';
 import type { ViewMode } from '@/types/leads';
 import Link from 'next/link';
 import {
@@ -33,6 +37,9 @@ import {
   User,
   DollarSign,
   AlertTriangle,
+  Briefcase,
+  Target,
+  CheckCircle2,
 } from 'lucide-react';
 
 const defaultFilters: OpportunityFilterState = {
@@ -47,6 +54,7 @@ const defaultFilters: OpportunityFilterState = {
 };
 
 export default function OpportunitiesPage() {
+  const { hasPermission } = useAuth();
   const [viewMode, setViewMode] = useState<ViewMode>('kanban');
   const [searchTerm, setSearchTerm] = useState('');
   const [viewType, setViewType] = useState('all');
@@ -63,7 +71,7 @@ export default function OpportunitiesPage() {
   const [editingOpportunity, setEditingOpportunity] = useState<OpportunityWithRelations | null>(null);
 
   // Queries & Mutations
-  const { data, isLoading, refetch } = useOpportunities({
+  const { data, isLoading, isError, refetch } = useOpportunities({
     page,
     pageSize,
     search: searchTerm,
@@ -362,6 +370,13 @@ export default function OpportunitiesPage() {
             />
           </div>
 
+          <ViewSummaryCards isLoading={isLoading} isError={isError} cards={[
+            { label: 'Total Deals', value: totalCount.toLocaleString(), icon: Briefcase },
+            { label: 'Page Pipeline Value', value: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(opportunities.reduce((sum, opp) => sum + (Number(opp.amount) || 0), 0)), icon: TrendingUp, featured: true },
+            { label: 'Negotiations on Page', value: String(opportunities.filter(opp => normalizeOpportunityStage(opp.stage) === 'negotiation').length), icon: Target },
+            { label: 'Closed Won on Page', value: String(opportunities.filter(opp => normalizeOpportunityStage(opp.stage) === 'closed_won').length), icon: CheckCircle2 },
+          ]} />
+
           <BulkActionBar
             selectedCount={selectedIds.length}
             totalCount={totalCount}
@@ -374,6 +389,7 @@ export default function OpportunitiesPage() {
           {viewMode === 'table' && (
             <>
               <DataGrid
+                mobileLayout="cards"
                 columns={columns}
                 data={opportunities}
                 keyExtractor={(o) => o.id}
@@ -401,13 +417,13 @@ export default function OpportunitiesPage() {
 
           {viewMode === 'card' && (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {opportunities.map((opp) => (
-                  <article key={opp.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <article key={opp.id} className="flex min-h-56 min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm">
                     <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/opportunities/${opp.id}`}
-                        className="text-base font-semibold text-slate-900 hover:text-[#4361ee] transition truncate"
+                        className="line-clamp-2 min-w-0 text-base font-semibold leading-snug text-slate-950 hover:text-indigo-700"
                       >
                         {opp.name}
                       </Link>
@@ -425,14 +441,14 @@ export default function OpportunitiesPage() {
                     <div className="mt-2 text-xs text-slate-400">
                       Close: {opp.close_date || '—'}
                     </div>
-                    <div className="mt-4 flex justify-end gap-3 border-t border-slate-100 pt-3 text-sm">
-                      <Link href={`/opportunities/${opp.id}`} className="text-[#4361ee] hover:text-[#4361ee] font-medium">
-                        View
+                    <div className="mt-auto flex gap-4 border-t border-slate-100 pt-4 text-sm">
+                      <Link href={`/opportunities/${opp.id}`} className="font-medium text-indigo-700 hover:underline">
+                        View details
                       </Link>
                       <button
                         type="button"
                         onClick={() => setEditingOpportunity(opp)}
-                        className="text-[#4361ee] hover:text-[#4361ee] font-medium"
+                        className="font-medium text-indigo-700 hover:underline"
                       >
                         Edit
                       </button>
@@ -465,7 +481,22 @@ export default function OpportunitiesPage() {
           )}
 
           {viewMode === 'kanban' && (
-            <OpportunityKanbanBoard opportunities={opportunities} isLoading={isLoading} />
+            <OpportunityKanbanBoard opportunities={opportunities} isLoading={isLoading} showSummary={false}
+              canUpdate={hasPermission('opportunities.update')}
+              onStageChange={async (id, stage) => {
+                const opportunity = opportunities.find((item) => item.id === id);
+                if (!opportunity) throw new Error('Opportunity is no longer visible.');
+                const currentStage = normalizeOpportunityStage(opportunity.stage);
+                if (currentStage === 'closed_won' || currentStage === 'closed_lost') {
+                  throw new Error('Open this deal to use the Reopen workflow.');
+                }
+                if (stage === 'closed_lost') {
+                  setEditingOpportunity({ ...opportunity, stage, probability: 0 });
+                  return;
+                }
+                const probability = APPROVED_OPPORTUNITY_STAGES.find((item) => item.id === stage)?.probability;
+                await updateMutation.mutateAsync({ id, updates: { stage, probability } });
+              }} />
           )}
 
           {viewMode === 'chart' && (

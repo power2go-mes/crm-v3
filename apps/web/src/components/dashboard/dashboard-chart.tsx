@@ -37,22 +37,44 @@ export function DashboardChart({
       instance = echarts.init(element);
       register(chart.id, instance);
 
-      const isOpportunitiesByUser = chart.id.includes('opportunities') || chart.id.includes('user') || chart.kind === 'area';
-      const isDonut = chart.kind === 'pie' || chart.kind === 'donut' || chart.id.includes('source');
-      const isBar = chart.kind === 'bar' || (!isDonut && !isOpportunitiesByUser);
+      const isPie = chart.kind === 'pie' || chart.kind === 'donut';
 
       // Color scheme exactly matching CRMHUB
       const crmhubPalette = ['#4361ee', '#ff6b6b', '#fca311', '#06d6a0', '#3a86ff', '#8338ec'];
 
-      if (isDonut) {
+      if (chart.kind === 'horizontal_bar') {
+        const bars = [...chart.data].reverse();
+        instance.setOption({
+          textStyle: { fontFamily: 'Montserrat' },
+          color: ['#4361ee'],
+          tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: '{b}: {c}' },
+          grid: { left: 16, right: 34, top: 12, bottom: 12, containLabel: true },
+          xAxis: { type: 'value', minInterval: 1, axisLabel: { color: '#64748b' }, splitLine: { lineStyle: { color: '#edf0f7', type: 'dashed' } } },
+          yAxis: { type: 'category', data: bars.map((d) => d.label), axisLabel: { color: '#334155', width: 130, overflow: 'truncate' }, axisLine: { show: false }, axisTick: { show: false } },
+          series: [{ name: chart.title, type: 'bar', data: bars.map((d) => d.value), barMaxWidth: 26,
+            itemStyle: { color: '#4361ee', borderRadius: [0, 6, 6, 0] },
+            label: { show: true, position: 'right', color: '#334155', formatter: '{c}' } }],
+        });
+      } else if (chart.kind === 'funnel') {
+        instance.setOption({
+          textStyle: { fontFamily: 'Montserrat' },
+          color: crmhubPalette,
+          tooltip: { trigger: 'item', formatter: '{b}: {c}' },
+          legend: { bottom: 0, type: 'scroll', textStyle: { fontFamily: 'Montserrat', color: '#64748b' } },
+          series: [{ name: chart.title, type: 'funnel', top: 20, bottom: 40, left: '12%', width: '76%',
+            sort: 'descending', gap: 2, label: { show: true, position: 'inside' },
+            data: chart.data.map((d) => ({ name: d.label, value: d.value })) }],
+        });
+      } else if (isPie) {
         const total = chart.data.reduce((sum, d) => sum + d.value, 0);
         instance.setOption({
+          textStyle: { fontFamily: 'Montserrat' },
           color: crmhubPalette,
           tooltip: {
             trigger: 'item',
             backgroundColor: '#1e293b',
             borderColor: '#334155',
-            textStyle: { color: '#ffffff', fontSize: 12 },
+            textStyle: { color: '#ffffff', fontSize: 12, fontFamily: 'Montserrat' },
             formatter: '{b}: {c} ({d}%)',
           },
           legend: {
@@ -61,13 +83,13 @@ export function DashboardChart({
             icon: 'circle',
             itemWidth: 8,
             itemHeight: 8,
-            textStyle: { color: '#64748b', fontSize: 11, fontWeight: 500 },
+            textStyle: { color: '#64748b', fontSize: 11, fontWeight: 500, fontFamily: 'Montserrat' },
           },
           series: [
             {
               name: chart.title,
               type: 'pie',
-              radius: ['55%', '78%'],
+              radius: chart.kind === 'donut' ? ['55%', '78%'] : '73%',
               center: ['50%', '45%'],
               avoidLabelOverlap: false,
               itemStyle: {
@@ -75,10 +97,10 @@ export function DashboardChart({
                 borderColor: '#ffffff',
                 borderWidth: 3,
               },
-              label: {
+              label: chart.kind === 'donut' ? {
                 show: true,
                 position: 'center',
-                formatter: () => `{val|${total.toLocaleString()}}\n{sub|Total 100%}`,
+                formatter: () => `{val|${total.toLocaleString()}}\n{sub|Total}`,
                 rich: {
                   val: {
                     fontSize: 20,
@@ -92,21 +114,22 @@ export function DashboardChart({
                     fontWeight: 500,
                   },
                 },
-              },
+              } : { show: true, formatter: '{b}: {d}%' },
               labelLine: { show: false },
               data: chart.data.map((d) => ({ name: d.label, value: d.value })),
             },
           ],
         });
-      } else if (isOpportunitiesByUser || chart.id.includes('status')) {
+      } else if (chart.kind === 'area' || chart.kind === 'line') {
         // CRMHUB Smooth Wave Area Chart with subtle glow gradient
         instance.setOption({
+          textStyle: { fontFamily: 'Montserrat' },
           color: ['#4361ee'],
           tooltip: {
             trigger: 'axis',
             backgroundColor: '#1e293b',
             borderColor: '#334155',
-            textStyle: { color: '#ffffff', fontSize: 12 },
+            textStyle: { color: '#ffffff', fontSize: 12, fontFamily: 'Montserrat' },
           },
           grid: {
             left: '3%',
@@ -160,12 +183,13 @@ export function DashboardChart({
       } else {
         // CRMHUB Rounded Pillar Columns
         instance.setOption({
+          textStyle: { fontFamily: 'Montserrat' },
           color: ['#4361ee'],
           tooltip: {
             trigger: 'axis',
             backgroundColor: '#1e293b',
             borderColor: '#334155',
-            textStyle: { color: '#ffffff', fontSize: 12 },
+            textStyle: { color: '#ffffff', fontSize: 12, fontFamily: 'Montserrat' },
           },
           grid: {
             left: '3%',
@@ -215,7 +239,7 @@ export function DashboardChart({
       register(chart.id, null);
       instance?.dispose();
     };
-  }, [chart, register]);
+  }, [chart.id, chart.kind, chart.status, chart.data, chart.title, register]);
 
   const empty: Record<string, string> = {
     'accounts.account_type': 'No accounts found.',

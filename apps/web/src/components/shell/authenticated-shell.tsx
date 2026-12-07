@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { ApplicationSidebar } from './application-sidebar';
 import { AppHeader } from './app-header';
 import { MobileNavigationDrawer } from './mobile-navigation-drawer';
+import { NavigationProgress } from './navigation-progress';
 
 const SIDEBAR_COLLAPSE_STORAGE_KEY = 'finlonexa_crm_sidebar_collapsed';
 
@@ -41,6 +42,7 @@ export function AuthenticatedShell({ children }: AuthenticatedShellProps) {
 
   return (
     <div className="flex h-screen w-full bg-[#f4f6fa] text-slate-800 overflow-hidden">
+      <NavigationProgress />
       {/* Desktop Fixed/Sticky Sidebar */}
       <div className={`hidden lg:flex h-full shrink-0 ${isCollapsed ? 'z-40' : 'z-20'}`}>
         <ApplicationSidebar

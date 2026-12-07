@@ -27,7 +27,7 @@ export function AppHeader({
             type="button"
             onClick={onOpenMobileNav}
             aria-label="Open mobile navigation"
-            className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+            className="crm-shell-control lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -37,7 +37,7 @@ export function AppHeader({
             type="button"
             onClick={onToggleDesktopSidebar}
             aria-label={isDesktopCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-[#f8faff] text-slate-500 hover:text-[#4361ee] hover:border-indigo-100 transition"
+            className="crm-shell-control hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-[#f8faff] text-slate-500 hover:text-[#4361ee] hover:border-indigo-100"
           >
             {isDesktopCollapsed ? (
               <PanelLeftOpen className="h-4 w-4" />

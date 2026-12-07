@@ -54,7 +54,7 @@ export function LeadChartView({filters,search,viewType,selection,onSelectionChan
     if(disposed||instance)return;
     instance=echarts.init(element);
     if(secondaryKind){
-     instance.setOption({color:['#a5b4fc','#818cf8','#c4b5fd','#93c5fd'],
+     instance.setOption({textStyle:{fontFamily:'Montserrat'},color:['#a5b4fc','#818cf8','#c4b5fd','#93c5fd'],
       grid:{left:48,right:32,top:36,bottom:85,containLabel:true},
       ...secondaryChartOptions(secondaryKind,points.map(point=>({...point,label:labelFor(group,point.label),
        secondary:stackBy&&point.secondary!==undefined?labelFor(stackBy,point.secondary):undefined}))),
@@ -71,6 +71,7 @@ export function LeadChartView({filters,search,viewType,selection,onSelectionChan
     const valueAxis={type:'value',splitLine:{lineStyle:{type:'dashed',color:'#e2e8f0'}}};
     const categorySeries=kind==='column'||kind==='bar'||kind==='scatter';
     instance.setOption({
+     textStyle:{fontFamily:'Montserrat'},
      color:['#a5b4fc','#818cf8','#c4b5fd','#93c5fd'],
      tooltip:{trigger:hasAxes&&kind!=='scatter'?'axis':'item',renderMode:'richText'},
      legend:{bottom:0,type:'scroll',...(kind==='treemap'?{show:false}:{})},
@@ -93,13 +94,13 @@ export function LeadChartView({filters,search,viewType,selection,onSelectionChan
   }
   observer.observe(element);void initialize();return()=>{disposed=true;observer.disconnect();instance?.dispose();};
  },[chart.data,kind,group,value,secondaryKind,stackBy]);
- return <div className="space-y-4 bg-[#f7f9fc] min-h-[690px] p-4">
-  <div className="flex flex-wrap items-end justify-between gap-4"><h2 className="self-center text-base font-medium text-slate-900">Chart view</h2><div className="flex flex-wrap gap-4 text-sm text-slate-500">
-   <label className="grid gap-1">X-axis (Group by)<select aria-label="X-axis (Group by)" value={group} onChange={e=>setGroup(e.target.value)} className="min-w-48 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-slate-900 xl:w-[17rem]">{dimensions.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-   <label className="grid gap-1">Y-axis (Value)<select aria-label="Y-axis (Value)" value={value} onChange={e=>setValue(e.target.value)} className="min-w-48 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-slate-900 xl:w-[17rem]"><option value="count">Record count</option>{numericFields.flatMap(([field,label])=>metrics.map(([metric,metricLabel])=><option key={metric+'__'+field} value={metric+'__'+field}>{metricLabel} of {label}</option>))}</select></label>
-   <label className="grid gap-1">Chart type<select aria-label="Chart type" value={kind} onChange={e=>setKind(e.target.value as Kind)} className="min-w-48 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-slate-900 xl:w-[17rem]">{kinds.map(k=><option key={k} value={k}>{kindLabels[k]}</option>)}</select></label>
-   {secondaryKind && <label className="grid gap-1">Secondary grouping<select value={stackBy??''} onChange={e=>onSelectionChange({...selection,stackBy:e.target.value})} className="min-w-48 rounded-md border border-slate-200 bg-white px-3 py-2.5 text-slate-900 xl:w-[17rem]">{kind==='radar'&&<option value="">Single dimension</option>}{secondaryChoices.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+ return <div className="min-h-[630px] space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-6">
+  <div className="flex flex-wrap items-end justify-between gap-4"><h2 className="self-center text-lg font-semibold text-slate-900">Chart view</h2><div className="flex flex-wrap gap-3 text-xs font-medium text-slate-600">
+   <label className="grid gap-1">X-axis (Group by)<select aria-label="X-axis (Group by)" value={group} onChange={e=>setGroup(e.target.value)} className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-xs focus:outline-2 focus:outline-indigo-500 text-slate-900 xl:w-[17rem]">{dimensions.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+   <label className="grid gap-1">Y-axis (Value)<select aria-label="Y-axis (Value)" value={value} onChange={e=>setValue(e.target.value)} className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-xs focus:outline-2 focus:outline-indigo-500 text-slate-900 xl:w-[17rem]"><option value="count">Record count</option>{numericFields.flatMap(([field,label])=>metrics.map(([metric,metricLabel])=><option key={metric+'__'+field} value={metric+'__'+field}>{metricLabel} of {label}</option>))}</select></label>
+   <label className="grid gap-1">Chart type<select aria-label="Chart type" value={kind} onChange={e=>setKind(e.target.value as Kind)} className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-xs focus:outline-2 focus:outline-indigo-500 text-slate-900 xl:w-[17rem]">{kinds.map(k=><option key={k} value={k}>{kindLabels[k]}</option>)}</select></label>
+   {secondaryKind && <label className="grid gap-1">Secondary grouping<select value={stackBy??''} onChange={e=>onSelectionChange({...selection,stackBy:e.target.value})} className="min-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-xs focus:outline-2 focus:outline-indigo-500 text-slate-900 xl:w-[17rem]">{kind==='radar'&&<option value="">Single dimension</option>}{secondaryChoices.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
   </div></div>
-  <div className="mt-5 min-h-[430px] rounded-xl bg-white p-4 shadow-sm md:min-h-[620px] md:p-7">{chart.isPending?<p role="status">Loading chart...</p>:chart.isError?<p role="alert">Lead chart unavailable. <button onClick={()=>void chart.refetch()} className="underline">Retry</button></p>:chart.data?.length===0?<p className="text-center text-slate-500">No leads found.</p>:<div ref={host} aria-label="Leads chart" className="h-[390px] w-full md:h-[560px]"/>}{drawError&&<p role="alert">{drawError}</p>}</div>
+  <div className="mt-4 min-h-[430px] rounded-xl border border-slate-200 bg-white p-4 shadow-xs md:min-h-[600px] md:p-6">{chart.isPending?<p role="status">Loading chart...</p>:chart.isError?<p role="alert">Lead chart unavailable. <button onClick={()=>void chart.refetch()} className="underline">Retry</button></p>:chart.data?.length===0?<p className="text-center text-slate-500">No leads found.</p>:<div ref={host} aria-label="Leads chart" className="h-[390px] w-full md:h-[560px]"/>}{drawError&&<p role="alert">{drawError}</p>}</div>
  </div>;
 }

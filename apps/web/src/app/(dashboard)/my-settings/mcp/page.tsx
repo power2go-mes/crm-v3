@@ -152,14 +152,14 @@ export default function McpSettingsPage() {
 
       <div className="space-y-6">
         {/* Banner */}
-        <div className="rounded-2xl bg-gradient-to-r from-[#3a5bf0] via-[#4361ee] to-slate-900 p-6 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col justify-between gap-4 rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm md:flex-row md:items-center">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#eef2ff] px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-[#4361ee]">
               <Bot className="h-3.5 w-3.5" />
               <span>Model Context Protocol 2025-03-26</span>
             </div>
-            <h2 className="text-xl font-bold">Personal Agent Key</h2>
-            <p className="text-xs text-indigo-100 max-w-xl">
+            <h2 className="text-xl font-bold text-slate-900">Personal Agent Key</h2>
+            <p className="max-w-xl text-sm leading-6 text-slate-500">
               Connect AI coding assistants and autonomous agents directly to FINLONEXA CRM. The AI will only see and perform what your account ({profile?.email || user?.email}) is authorized to do.
             </p>
           </div>
@@ -168,9 +168,9 @@ export default function McpSettingsPage() {
             type="button"
             onClick={handleGenerateToken}
             disabled={isGenerating || isLoading}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-slate-900 hover:bg-slate-100 rounded-xl font-bold text-xs shadow-sm transition disabled:opacity-50 shrink-0 cursor-pointer"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#4361ee] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#3451df] disabled:opacity-50"
           >
-            <RotateCw className={`h-4 w-4 text-[#4361ee] ${isGenerating ? 'animate-spin' : ''}`} />
+            <RotateCw className={`h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`} />
             <span>{token ? 'Rotate MCP Token' : 'Generate MCP Token'}</span>
           </button>
         </div>

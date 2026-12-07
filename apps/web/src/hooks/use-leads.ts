@@ -41,13 +41,14 @@ export function useLeads(
   pagination: LeadPaginationState,
   filters: LeadFilterState,
   viewType: string = 'all',
-  enabled = true
+  enabled = true,
+  includeConverted = false
 ) {
   const supabase = createClient();
   const { user, profile, hasPermission, isLoading: authLoading } = useAuth();
 
   return useQuery<{ leads: LeadWithRelations[]; totalCount: number }>({
-    queryKey: leadQueryKey(user?.id, 'list', pagination, filters, viewType),
+    queryKey: leadQueryKey(user?.id, 'list', pagination, filters, viewType, includeConverted),
     queryFn: async () => {
       let query = supabase
         .from('leads')
@@ -73,6 +74,8 @@ export function useLeads(
       // Handle View Type presets
       if (viewType === 'converted') {
         query = query.eq('is_convert', true);
+      } else if (viewType === 'all' && includeConverted) {
+        // Kanban's Convert column needs records completed by the conversion RPC.
       } else if (viewType === 'recently_created') {
         query = query.eq('is_convert', false).order('created_at', { ascending: false });
       } else {

@@ -145,9 +145,9 @@ export function ListToolbar({
         )}
 
         {/* Right Side: Search + Control Icons + New Button */}
-        <div className="flex w-full items-center gap-2 flex-wrap sm:w-auto sm:ml-auto">
+        <div className="flex w-full min-w-0 items-center gap-2 flex-wrap sm:w-auto sm:ml-auto">
           {/* Search Input with 500ms debounce */}
-          <div className="relative w-full sm:w-56 md:w-64 order-last sm:order-first mt-2 sm:mt-0">
+          <div className="relative order-last mt-1 w-full sm:order-first sm:mt-0 sm:w-56 md:w-64">
             <input
               type="text"
               value={localSearch}
@@ -218,7 +218,7 @@ export function ListToolbar({
 
               {isViewDropdownOpen && (
                 <div
-                  className="absolute right-0 top-full mt-1.5 w-48 bg-white border border-slate-100 rounded-2xl shadow-xl py-2 z-50 divide-y divide-slate-100 animate-in fade-in zoom-in-95 duration-100"
+                  className="absolute left-0 top-full mt-1.5 w-48 max-w-[calc(100vw-2rem)] bg-white border border-slate-100 rounded-2xl shadow-xl py-2 z-50 divide-y divide-slate-100 animate-in fade-in zoom-in-95 duration-100 sm:left-auto sm:right-0"
                   onClick={() => setIsViewDropdownOpen(false)}
                 >
                   <div className="py-1">

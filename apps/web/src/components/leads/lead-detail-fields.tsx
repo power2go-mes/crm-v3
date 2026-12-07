@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SlidersHorizontal } from 'lucide-react';
+import { Pencil, SlidersHorizontal } from 'lucide-react';
 import { z } from 'zod';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useLeadPreferences } from '@/hooks/use-lead-preferences';
@@ -74,12 +74,12 @@ export function LeadDetailFields({ lead, onEdit }: { lead: LeadWithRelations; on
     ...registry.allowed.filter(field => field.is_custom).map(field => [field.key, field.label, registry.values[field.key]] as const),
   ] : [];
 
-  return <div className="space-y-5 rounded-xl bg-white p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+  return <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-xs sm:p-6">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 text-sm text-slate-600">
       <span>Last edited {new Date(lead.updated_at).toLocaleString()}</span>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!registry || !preferences.isSuccess} onClick={() => { setMessage(''); save.reset(); setDraft(hidden); }} className="inline-flex items-center gap-2 rounded bg-[#eef2ff] px-3 py-2 text-[#4361ee]"><SlidersHorizontal size={14}/>Fields</button>
-        {hasPermission('leads.update') && <button type="button" onClick={onEdit} className="rounded bg-[#eef2ff] px-4 py-2 text-[#4361ee]">Edit Details</button>}
+        <button type="button" disabled={!registry || !preferences.isSuccess} onClick={() => { setMessage(''); save.reset(); setDraft(hidden); }} className="inline-flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-stone-700 hover:bg-stone-50 disabled:opacity-50"><SlidersHorizontal size={14}/>Fields</button>
+        {hasPermission('leads.update') && <button type="button" onClick={onEdit} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 font-medium text-white hover:bg-indigo-700"><Pencil size={14} aria-hidden="true" />Edit Details</button>}
       </div>
     </div>
     {message && <p role="status">{message}</p>}
@@ -100,10 +100,10 @@ export function LeadDetailFields({ lead, onEdit }: { lead: LeadWithRelations; on
       </div>
       {save.isError && <p role="alert">Field preferences could not be saved.</p>}
     </fieldset>}
-    <dl className="grid gap-x-5 gap-y-6 sm:grid-cols-2">
-      {visibleFields.filter(([key]) => !hidden.includes(key)).map(([key, label, value]) => <div key={key}>
-        <dt className="mb-2 text-sm text-slate-800">{label}</dt>
-        <dd className="min-h-10 break-words whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900">{Array.isArray(value) ? value.join(', ') : value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd>
+    <dl className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      {visibleFields.filter(([key]) => !hidden.includes(key)).map(([key, label, value]) => <div key={key} className={`min-w-0 rounded-xl border border-slate-100 px-3 py-2.5 ${key === 'requirements' ? 'sm:col-span-full' : ''}`}>
+        <dt className="mb-1 text-xs font-medium text-stone-600">{label}</dt>
+        <dd className="break-words whitespace-pre-wrap text-sm leading-relaxed text-stone-900">{Array.isArray(value) ? value.join(', ') : value == null || value === '' ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd>
       </div>)}
     </dl>
   </div>;

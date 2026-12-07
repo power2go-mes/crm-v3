@@ -165,7 +165,7 @@ export function WebToLeadModal({ isOpen, onClose }: WebToLeadModalProps) {
       .join('\n');
 
     return `<!-- FINLONEXA CRM Web-To-Lead Embed Form -->
-<form action="${endpoint}" method="POST" style="max-width: 440px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #ffffff; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+<form action="${endpoint}" method="POST" style="max-width: 440px; font-family: Montserrat, sans-serif; background: #ffffff; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
   <div style="border-top: 4px solid ${form.header_color || '#2563EB'}; margin: -24px -24px 20px -24px; border-radius: 12px 12px 0 0;"></div>
   <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: #0f172a;">${form.form_name}</h3>
   

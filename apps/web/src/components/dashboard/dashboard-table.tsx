@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -23,8 +23,8 @@ export const tableWidgets = [
   { id: 'won-leads', title: 'Won Leads', module: 'leads', icon: Layers3 },
   { id: 'open-leads', title: 'Open Leads (pipeline)', module: 'leads', icon: Layers3 },
   { id: 'accounts', title: 'Accounts Directory', module: 'accounts', icon: Building2 },
-  { id: 'contacts', title: 'Key Contacts', module: 'contacts', icon: Users },
-  { id: 'campaigns', title: 'Active Campaigns', module: 'campaigns', icon: Megaphone },
+  { id: 'contacts', title: 'Contacts', module: 'contacts', icon: Users },
+  { id: 'campaigns', title: 'Campaigns', module: 'campaigns', icon: Megaphone },
   { id: 'won-opportunities', title: 'Closed Won Opportunities', module: 'opportunities', icon: Briefcase },
 ] as const;
 
@@ -56,6 +56,7 @@ function formatCurrency(val: unknown): string {
 
 export function DashboardTable({
   id,
+  registerId,
   title,
   module,
   dateFrom,
@@ -63,6 +64,7 @@ export function DashboardTable({
   register,
 }: {
   id: string;
+  registerId?: string;
   title: string;
   module: string;
   dateFrom: string | null;
@@ -96,7 +98,7 @@ export function DashboardTable({
   });
 
   const first = query.data?.pages[0];
-  const rows = query.data?.pages.flatMap((page) => page.rows) ?? [];
+  const rows = useMemo(() => query.data?.pages.flatMap((page) => page.rows) ?? [], [query.data?.pages]);
 
   useEffect(() => {
     const element = sentinel.current;
@@ -114,7 +116,7 @@ export function DashboardTable({
   useEffect(() => {
     const d = query.isFetching || query.isError ? undefined : first;
     register(
-      id,
+      registerId ?? id,
       d
         ? [
             ...(d.missing.length ? ['Some columns are unavailable.'] : []),
@@ -124,8 +126,8 @@ export function DashboardTable({
           ]
         : null
     );
-    return () => register(id, null);
-  }, [id, first, rows, query.isFetching, query.isError, register]);
+    return () => register(registerId ?? id, null);
+  }, [id, registerId, first, rows, query.isFetching, query.isError, register]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-between">
@@ -143,7 +145,7 @@ export function DashboardTable({
         </div>
 
         <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#eef2ff] text-[#4361ee] shrink-0">
-          {first?.total_count ?? rows.length} records
+          {query.isError ? 'Unavailable' : first ? `${first.total_count} records` : 'Loading…'}
         </span>
       </div>
 
@@ -154,16 +156,17 @@ export function DashboardTable({
       )}
 
       {/* Modern Card-Based Item Stream (Replaces ugly raw HTML table) */}
-      {first && rows.length === 0 ? (
+      {query.isPending && <p role="status" className="py-10 text-center text-xs text-slate-500">Loading records…</p>}
+      {!query.isError && first && rows.length === 0 ? (
         <p className="text-center text-xs text-slate-400 py-10 font-medium">{emptyMessages[id]}</p>
-      ) : (
+      ) : !query.isPending && !query.isError ? (
         <div className="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[340px]">
           {rows.map((row) => {
             const primaryTitle = String(
               row.name ||
               (row.first_name ? `${row.first_name} ${row.last_name || ''}` : '') ||
               row.campaign_name ||
-              'Record #' + row.id.slice(0, 6)
+              'Unnamed record'
             ).trim();
 
             const secondaryInfo = String(
@@ -175,7 +178,7 @@ export function DashboardTable({
               ''
             );
 
-            const revenueValue = row.annual_revenue || row.amount || row.budget_cost;
+            const revenueValue = row.annual_revenue ?? row.amount ?? row.budget_cost;
 
             return (
               <Link
@@ -221,7 +224,7 @@ export function DashboardTable({
             </p>
           )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

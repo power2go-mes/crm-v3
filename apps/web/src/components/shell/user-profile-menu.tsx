@@ -73,7 +73,7 @@ export function UserProfileMenu() {
         aria-expanded={isOpen}
         aria-haspopup="true"
         aria-label="User profile menu"
-        className="flex h-10 items-center space-x-2 pl-2 pr-3 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#4361ee] bg-white transition-all text-left"
+        className="crm-shell-control flex h-10 items-center space-x-2 pl-2 pr-3 rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#4361ee] bg-white text-left"
       >
         <div className="w-7 h-7 rounded-lg bg-[#4361ee] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
           {initials || <User className="h-4 w-4" />}

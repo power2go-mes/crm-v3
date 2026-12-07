@@ -1,7 +1,7 @@
 {
   "status": "IN PROGRESS",
-  "date": "2026-11-23",
-  "scope": "Leads functional closure, Priority A attachment failure recovery & administrative handoff verified. Browser testing blocked by unexposed CDP port.",
+  "date": "2026-12-07",
+  "scope": "Leads and Dashboard browser smoke checks resumed; full CRM parity remains in progress. See the 2026-12-07 acceptance checkpoint.",
   "source_inventory_counts": {
     "modules": 29,
     "route_declarations": 972,
@@ -86,12 +86,12 @@
       "permissions": "UNVERIFIED",
       "implementation_status": "PARTIAL",
       "dependencies": [],
-      "visual_verification": "BLOCKED: Chrome computer-use permission denied; no comparable screenshots",
-      "functional_verification": "9 focused Dashboard tests pass; table/PDF code operational in tests; authenticated browser unavailable",
+      "visual_verification": "PARTIAL: authenticated desktop browser rendered five KPI cards, five chart containers, six tables, and horizontal Leads by Source bars on 2026-12-07; matched v2/mobile captures pending",
+      "functional_verification": "PARTIAL: authenticated load, live charts, Last 7/30 Days and All Time refresh; widget Reorder/Cancel/Save/reload/Reset and saved Dashboard list/detail opening observed. Chart lifecycle stabilized; home and saved Dashboard export wait for registered tables; PDF generator 2 focused tests and production build pass. Browser download not captured.",
       "security_verification": "NOT STARTED",
       "database_verification": "006/007/008 APPLIED; table pagination/filters/hidden-fields/isolation rollback tests pass",
       "evidence": "C:/Users/izhar/Desktop/crm-v2/finlo/contrib/core/urls.py:16",
-      "next_action": "Saved Dashboard/folder/component authoring and source advanced controls; Antigravity data-contract acknowledgement and browser approval pending.",
+      "next_action": "Restore Chrome access to verify PDF download, saved Dashboard mutations, remaining date filters, restricted roles and matched v2/v3 desktop/mobile captures.",
       "shared_contract": null
     },
     {
@@ -17095,17 +17095,17 @@
       ],
       "backend_operations": "UNVERIFIED; endpoint is not automatically a browser page",
       "permissions": "leads.view plus action-specific grants and mandatory scope",
-      "implementation_status": "PARTIAL (Browser BLOCKED)",
+      "implementation_status": "PARTIAL",
       "dependencies": [
         "Shared metadata migration",
         "Feature permissions and hierarchy RLS"
       ],
-      "visual_verification": "BLOCKED",
-      "functional_verification": "VERIFIED",
+      "visual_verification": "PARTIAL: authenticated Kanban checked 2026-12-07; full v2 comparison and mobile views pending",
+      "functional_verification": "PARTIAL: converted column showed 19 records; isolated Lead created, dragged New to Contacted, and recoverably archived with matching Deleted Leads entry; remaining views/actions untested in this pass",
       "security_verification": "VERIFIED",
       "database_verification": "VERIFIED",
       "evidence": "C:/Users/izhar/Desktop/crm-v2/finlo_crm/leads/urls.py:17",
-      "next_action": "Execute authenticated browser visual parity when Chrome CDP port is exposed",
+      "next_action": "Test remaining views, permissions and matched v2 screenshots; isolated test Lead is archived in Deleted Leads with Restore available",
       "shared_contract": null
     },
     {

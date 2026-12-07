@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       to: recipient,
       subject: '✅ FINLONEXA CRM — Email Integration Test Successful',
       html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; rounded: 12px; background: #ffffff;">
+        <div style="font-family: Montserrat, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; rounded: 12px; background: #ffffff;">
           <div style="display: flex; align-items: center; margin-bottom: 16px;">
             <div style="background: #059669; color: #ffffff; padding: 8px 12px; border-radius: 8px; font-weight: bold; font-size: 16px;">
               FINLONEXA CRM

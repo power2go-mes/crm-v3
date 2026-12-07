@@ -24,7 +24,10 @@ import {
 interface OpportunityKanbanBoardProps {
   opportunities: OpportunityWithRelations[];
   isLoading?: boolean;
+  showSummary?: boolean;
   onOpportunityClick?: (opp: OpportunityWithRelations) => void;
+  canUpdate?: boolean;
+  onStageChange?: (id: string, stage: string) => Promise<void>;
 }
 
 // Stage themes matching enterprise 60/30/10 design system
@@ -132,9 +135,25 @@ function getAvatarProps(name: string) {
 export function OpportunityKanbanBoard({
   opportunities,
   isLoading = false,
+  showSummary = true,
   onOpportunityClick,
+  canUpdate = false,
+  onStageChange,
 }: OpportunityKanbanBoardProps) {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dropStage, setDropStage] = useState<string | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState('');
+
+  async function moveOpportunity(id: string, stage: string) {
+    const opportunity = opportunities.find((item) => item.id === id);
+    if (!opportunity || !canUpdate || movingId || normalizeOpportunityStage(opportunity.stage) === stage) return;
+    setMovingId(id);setMoveError('');
+    try { await onStageChange?.(id,stage); }
+    catch (error) { setMoveError(error instanceof Error ? error.message : 'Could not move the Opportunity.'); }
+    finally { setMovingId(null);setDraggedId(null);setDropStage(null); }
+  }
 
   // Group opportunities by canonical stage
   const grouped = APPROVED_OPPORTUNITY_STAGES.reduce<Record<string, OpportunityWithRelations[]>>(
@@ -171,9 +190,11 @@ export function OpportunityKanbanBoard({
   }
 
   return (
-    <div className="space-y-4">
+    <section aria-label="Opportunities Kanban" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+      {moveError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{moveError}</p>}
+      {canUpdate && <p className="text-xs text-slate-500">Drag a deal to change its stage. Closed Lost requires a loss reason.</p>}
       {/* Board Summary Metric Strip with CRMHUB Pill & Hero Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
+      {showSummary && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-400">Total Deals</p>
@@ -184,7 +205,7 @@ export function OpportunityKanbanBoard({
           </div>
         </div>
 
-        <div className="bg-gradient-to-tr from-[#3a5bf0] to-[#4361ee] rounded-3xl p-5 text-white shadow-xl shadow-indigo-500/25 flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-3xl bg-[#4361ee] p-5 text-white shadow-sm">
           <div>
             <p className="text-xs font-semibold text-indigo-100">Total Pipeline Value</p>
             <p className="text-2xl font-black text-white mt-1">
@@ -219,57 +240,33 @@ export function OpportunityKanbanBoard({
             <CheckCircle2 className="h-5 w-5" />
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Mobile Horizontal Snap Carousel / Desktop Multi-Column Grid */}
-      <div className="flex sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-3.5 min-h-[580px] overflow-x-auto pb-4 pt-1 snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div className="flex min-w-0 snap-x snap-proximity gap-3 overflow-x-auto pb-3">
         {APPROVED_OPPORTUNITY_STAGES.map((stage) => {
           const stageOpps = grouped[stage.id] || [];
           const totalAmount = stageOpps.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
           const theme = STAGE_THEMES[stage.id] || STAGE_THEMES.prospecting;
-          const StageIcon = theme.icon;
 
           return (
             <div
               key={stage.id}
-              className="flex flex-col bg-slate-50/80 border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs hover:shadow-xs transition-all duration-200 shrink-0 w-[85vw] sm:w-auto min-w-[280px] sm:min-w-0 snap-center"
+              onDragOver={(event) => { if (!draggedId) return;event.preventDefault();event.dataTransfer.dropEffect='move';setDropStage(stage.id); }}
+              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropStage(null); }}
+              onDrop={(event) => { event.preventDefault();const id=event.dataTransfer.getData('text/plain');if(id===draggedId)void moveOpportunity(id,stage.id); }}
+              className={`flex min-h-96 min-w-[min(80vw,12rem)] flex-1 shrink-0 basis-48 snap-start flex-col overflow-hidden rounded-xl border bg-slate-50/80 transition-[border-color,box-shadow,background-color] duration-150 ${dropStage===stage.id?'border-[#4361ee] bg-indigo-50/50 shadow-[0_0_0_3px_rgba(67,97,238,.12)]':'border-stone-200/80'}`}
             >
               {/* Column Header */}
-              <div className="p-3.5 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs relative overflow-hidden">
-                <div
-                  className="absolute top-0 left-0 right-0 h-1"
-                  style={{ backgroundColor: stage.color || theme.accentColor }}
-                />
-
-                <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div
-                      className={`h-6 w-6 rounded-md flex items-center justify-center text-xs font-semibold ${theme.pillBg} ${theme.pillText} border ${theme.pillBorder} shrink-0`}
-                    >
-                      <StageIcon className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-xs uppercase tracking-wider text-slate-800 truncate">
-                          {stage.name}
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200/60">
-                          {stageOpps.length}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {totalAmount > 0 && (
-                    <span className="text-[11px] font-bold text-[#4361ee] shrink-0">
-                      ${(totalAmount / 1000).toFixed(0)}k
-                    </span>
-                  )}
-                </div>
-              </div>
+              <header className="flex min-h-14 items-center gap-2 rounded-t-xl border-b border-slate-200 bg-white px-3.5 py-3.5">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: stage.color || theme.accentColor }} />
+                <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900" title={stage.name}>{stage.name}</h3>
+                {totalAmount > 0 && <span className="shrink-0 text-[11px] font-semibold text-teal-800">${(totalAmount / 1000).toFixed(0)}k</span>}
+                <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs tabular-nums text-stone-700">{stageOpps.length}</span>
+              </header>
 
               {/* Column Body */}
-              <div className="p-2.5 space-y-2.5 flex-1 overflow-y-auto max-h-[calc(100vh-270px)]">
+              <div className="max-h-[calc(100vh-16rem)] min-h-48 flex-1 space-y-2 overflow-y-auto p-2.5">
                 {stageOpps.length === 0 ? (
                   <div className="h-36 border border-dashed border-slate-200/90 rounded-xl bg-white/40 flex flex-col items-center justify-center gap-2 p-4 text-center">
                     <div className="h-8 w-8 rounded-full bg-slate-100/80 flex items-center justify-center text-slate-400">
@@ -292,14 +289,17 @@ export function OpportunityKanbanBoard({
                     return (
                       <div
                         key={opp.id}
+                        draggable={canUpdate && !movingId}
+                        onDragStart={(event) => {setDraggedId(opp.id);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',opp.id);}}
+                        onDragEnd={() => {setDraggedId(null);setDropStage(null);}}
                         onClick={() => {
                           setActiveCardId(opp.id);
                           onOpportunityClick?.(opp);
                         }}
-                        className={`group relative p-3.5 bg-white hover:bg-slate-50/50 border rounded-xl shadow-xs hover:shadow-md transition-all duration-150 cursor-pointer flex flex-col gap-2.5 ${
+                        className={`group relative flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-xs transition-[background-color,border-color,box-shadow,opacity] duration-150 hover:bg-indigo-50/30 hover:shadow-sm ${draggedId===opp.id?'opacity-45':''} ${movingId===opp.id?'opacity-60':''} ${
                           isSelected
-                            ? 'border-[#4361ee] ring-2 ring-[#4361ee]/10'
-                            : 'border-slate-200/80 hover:border-indigo-300'
+                            ? 'border-[#4361ee] ring-2 ring-[#4361ee]/20'
+                            : 'border-slate-200 hover:border-indigo-300'
                         }`}
                       >
                         {/* Header: Deal Name + Link */}
@@ -326,7 +326,7 @@ export function OpportunityKanbanBoard({
                         {opp.is_stalled && (
                           <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 w-fit">
                             <AlertTriangle className="h-3 w-3 text-amber-600" />
-                            <span>Stalled ({opp.days_in_stage ?? 14}d in stage)</span>
+                            <span>{opp.days_in_stage == null ? 'Stalled' : `Stalled (${opp.days_in_stage}d in stage)`}</span>
                           </div>
                         )}
 
@@ -377,6 +377,11 @@ export function OpportunityKanbanBoard({
                             <span className="text-[10px] text-slate-400 italic">Unassigned</span>
                           )}
                         </div>
+                        {canUpdate && <label onClick={(event)=>event.stopPropagation()} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 sm:hidden">Stage
+                          <select aria-label={`Move ${opp.name} to stage`} value={normalizeOpportunityStage(opp.stage)} disabled={Boolean(movingId)} onChange={(event)=>void moveOpportunity(opp.id,event.target.value)} className="max-w-[70%] rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-700">
+                            {APPROVED_OPPORTUNITY_STAGES.map((option)=><option key={option.id} value={option.id}>{option.name}</option>)}
+                          </select>
+                        </label>}
                       </div>
                     );
                   })
@@ -386,6 +391,6 @@ export function OpportunityKanbanBoard({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

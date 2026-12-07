@@ -142,7 +142,7 @@ export default function TasksPage() {
             {t.status === 'completed' ? (
               <CheckCircle2 className="h-4 w-4 text-[#4361ee] fill-emerald-500/20" />
             ) : (
-              <div className="h-4 w-4 rounded border border-slate-600 hover:border-indigo-300" />
+              <div className="h-4 w-4 rounded border border-slate-400 hover:border-[#4361ee]" />
             )}
           </button>
           <div>
@@ -150,13 +150,13 @@ export default function TasksPage() {
               type="button"
               onClick={() => setViewingTask(t)}
               className={`font-semibold hover:text-[#4361ee] text-left transition ${
-                t.status === 'completed' ? 'line-through text-slate-500' : 'text-slate-100'
+                t.status === 'completed' ? 'line-through text-slate-600' : 'text-slate-900'
               }`}
             >
               {t.subject}
             </button>
             {t.description && (
-              <div className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">{t.description}</div>
+              <div className="text-xs text-slate-600 line-clamp-1 mt-0.5">{t.description}</div>
             )}
           </div>
         </div>
@@ -209,7 +209,7 @@ export default function TasksPage() {
       width: '160px',
       cell: (t) =>
         t.due_date ? (
-          <span className="text-xs text-slate-300 flex items-center gap-1.5">
+          <span className="text-xs text-slate-700 flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-slate-500" />
             {new Date(t.due_date).toLocaleDateString(undefined, {
               month: 'short',
@@ -227,7 +227,7 @@ export default function TasksPage() {
       header: 'Assigned To',
       cell: (t) =>
         t.assigned_to ? (
-          <span className="text-xs text-slate-300 flex items-center gap-1.5">
+          <span className="text-xs text-slate-700 flex items-center gap-1.5">
             <User className="h-3.5 w-3.5 text-slate-500" />
             {t.assigned_to.first_name} {t.assigned_to.last_name}
           </span>
@@ -246,7 +246,7 @@ export default function TasksPage() {
             type="button"
             onClick={() => setViewingTask(t)}
             title="View Details"
-            className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-[#4361ee] transition"
+            className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-[#4361ee] transition"
           >
             <Eye className="h-3.5 w-3.5" />
           </button>
@@ -254,7 +254,7 @@ export default function TasksPage() {
             type="button"
             onClick={() => setEditingTask(t)}
             title="Edit Task"
-            className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition"
+            className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-[#4361ee] transition"
           >
             <Edit2 className="h-3.5 w-3.5" />
           </button>
@@ -262,7 +262,7 @@ export default function TasksPage() {
             type="button"
             onClick={() => handleDeleteSingle(t.id)}
             title="Delete Task"
-            className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition"
+            className="p-1.5 rounded hover:bg-red-50 text-slate-500 hover:text-red-600 transition"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -276,13 +276,13 @@ export default function TasksPage() {
       <PermissionGate action="tasks.view" showAccessDenied>
         <div className="space-y-4">
           {/* Header & Status Filter Pills */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex flex-col gap-4 rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2.5">
                 <CheckSquare className="h-6 w-6 text-[#4361ee]" />
                 <span>Tasks & Follow-ups</span>
               </h1>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="mt-1 text-sm leading-6 text-slate-500">
                 Manage operational action items, daily sales outreach, and scheduled reminders.
               </p>
             </div>
@@ -304,7 +304,7 @@ export default function TasksPage() {
                   className={`px-3 py-1.5 rounded-lg font-medium transition ${
                     selectedStatus === tab.id
                       ? 'bg-[#4361ee] text-white shadow-xs'
-                      : 'text-slate-400 hover:text-slate-200'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
                   {tab.label}
@@ -336,6 +336,7 @@ export default function TasksPage() {
           <DataGrid
             columns={columns}
             data={tasks}
+            mobileLayout="cards"
             keyExtractor={(t) => t.id}
             selectedIds={selectedIds}
             onSelectRow={handleSelectRow}

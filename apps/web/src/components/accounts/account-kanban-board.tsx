@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { AccountWithRelations } from '@/types/accounts';
+import { ACCOUNT_TYPES, type AccountWithRelations } from '@/types/accounts';
 import Link from 'next/link';
 import {
   Building2,
@@ -20,26 +20,18 @@ import {
 interface AccountKanbanBoardProps {
   accounts: AccountWithRelations[];
   isLoading?: boolean;
+  showSummary?: boolean;
   onAccountClick?: (account: AccountWithRelations) => void;
 }
 
-// Canonical account categories for Kanban grouping
+// Group by the saved classification, never infer a type from revenue.
 const ACCOUNT_TIERS = [
-  { id: 'enterprise', name: 'Enterprise', color: '#6366f1', minRev: 500000 },
-  { id: 'mid_market', name: 'Mid-Market', color: '#0ea5e9', minRev: 100000 },
-  { id: 'commercial', name: 'Commercial', color: '#10b981', minRev: 25000 },
-  { id: 'growth', name: 'Growth', color: '#f59e0b', minRev: 0 },
-  { id: 'prospect', name: 'Prospect / Unclassified', color: '#94a3b8', minRev: -1 },
-] as const;
+  ...ACCOUNT_TYPES.map((type) => ({ id: type.value, name: type.label, color: '#4361ee' })),
+  { id: 'unclassified', name: 'Unclassified', color: '#94a3b8' },
+];
 
 function categorizeAccount(acc: AccountWithRelations): string {
-  const rev = Number(acc.annual_revenue) || 0;
-  const type = (acc.account_type || '').toLowerCase();
-  if (type.includes('enterprise') || rev >= 500000) return 'enterprise';
-  if (type.includes('mid') || rev >= 100000) return 'mid_market';
-  if (type.includes('commercial') || rev >= 25000) return 'commercial';
-  if (rev > 0) return 'growth';
-  return 'prospect';
+  return ACCOUNT_TYPES.some((type) => type.value === acc.account_type) ? acc.account_type! : 'unclassified';
 }
 
 function formatRevenue(val: number | string | null | undefined): string | null {
@@ -68,6 +60,7 @@ function getAvatarProps(name: string) {
 export function AccountKanbanBoard({
   accounts,
   isLoading = false,
+  showSummary = true,
   onAccountClick,
 }: AccountKanbanBoardProps) {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -96,9 +89,9 @@ export function AccountKanbanBoard({
   }
 
   return (
-    <div className="space-y-4">
+    <section aria-label="Accounts Kanban" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
       {/* Board Summary Metric Strip with CRMHUB Pill & Hero Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
+      {showSummary && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-400">Total Accounts</p>
@@ -109,7 +102,7 @@ export function AccountKanbanBoard({
           </div>
         </div>
 
-        <div className="bg-gradient-to-tr from-[#3a5bf0] to-[#4361ee] rounded-3xl p-5 text-white shadow-xl shadow-indigo-500/25 flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-3xl bg-[#4361ee] p-5 text-white shadow-sm">
           <div>
             <p className="text-xs font-semibold text-indigo-100">Annual Revenue</p>
             <p className="text-2xl font-black text-white mt-1">
@@ -123,9 +116,9 @@ export function AccountKanbanBoard({
 
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-400">Enterprise Accounts</p>
+            <p className="text-xs font-semibold text-slate-400">Direct Customers</p>
             <p className="text-2xl font-black text-slate-900 mt-1">
-              {grouped.enterprise?.length || 0}
+              {grouped.customer_direct?.length || 0}
             </p>
           </div>
           <div className="h-10 w-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
@@ -135,19 +128,19 @@ export function AccountKanbanBoard({
 
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-400">Mid-Market</p>
+            <p className="text-xs font-semibold text-slate-400">Channel Customers</p>
             <p className="text-2xl font-black text-slate-900 mt-1">
-              {grouped.mid_market?.length || 0}
+              {grouped.customer_channel?.length || 0}
             </p>
           </div>
           <div className="h-10 w-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
             <Briefcase className="h-5 w-5" />
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Mobile Horizontal Snap Carousel / Desktop Multi-Column Grid */}
-      <div className="flex sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5 min-h-[580px] overflow-x-auto pb-4 pt-1 snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div className="flex min-w-0 snap-x snap-proximity gap-3 overflow-x-auto pb-3">
         {ACCOUNT_TIERS.map((tier) => {
           const tierAccounts = grouped[tier.id] || [];
           const tierRevenue = tierAccounts.reduce((sum, a) => sum + (Number(a.annual_revenue) || 0), 0);
@@ -155,40 +148,18 @@ export function AccountKanbanBoard({
           return (
             <div
               key={tier.id}
-              className="flex flex-col bg-slate-50/80 border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs hover:shadow-xs transition-all duration-200 shrink-0 w-[85vw] sm:w-auto min-w-[280px] sm:min-w-0 snap-center"
+              className="flex min-h-96 min-w-[min(80vw,12rem)] flex-1 shrink-0 basis-48 snap-start flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-slate-50/80"
             >
               {/* Header */}
-              <div className="p-3.5 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs relative overflow-hidden">
-                <div
-                  className="absolute top-0 left-0 right-0 h-1"
-                  style={{ backgroundColor: tier.color }}
-                />
-
-                <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="h-6 w-6 rounded-md flex items-center justify-center text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
-                      <Briefcase className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-xs uppercase tracking-wider text-slate-800 truncate">
-                        {tier.name}
-                      </span>
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200/60">
-                        {tierAccounts.length}
-                      </span>
-                    </div>
-                  </div>
-
-                  {tierRevenue > 0 && (
-                    <span className="text-[11px] font-bold text-[#4361ee] shrink-0">
-                      ${(tierRevenue / 1000).toFixed(0)}k
-                    </span>
-                  )}
-                </div>
-              </div>
+              <header className="flex min-h-14 items-center gap-2 rounded-t-xl border-b border-slate-200 bg-white px-3.5 py-3.5">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tier.color }} />
+                <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900" title={tier.name}>{tier.name}</h3>
+                {tierRevenue > 0 && <span className="shrink-0 text-[11px] font-semibold text-teal-800">${(tierRevenue / 1000).toFixed(0)}k</span>}
+                <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs tabular-nums text-stone-700">{tierAccounts.length}</span>
+              </header>
 
               {/* Body */}
-              <div className="p-2.5 space-y-2.5 flex-1 overflow-y-auto max-h-[calc(100vh-270px)]">
+              <div className="max-h-[calc(100vh-16rem)] min-h-48 flex-1 space-y-2 overflow-y-auto p-2.5">
                 {tierAccounts.length === 0 ? (
                   <div className="h-36 border border-dashed border-slate-200/90 rounded-xl bg-white/40 flex flex-col items-center justify-center gap-2 p-4 text-center">
                     <div className="h-8 w-8 rounded-full bg-slate-100/80 flex items-center justify-center text-slate-400">
@@ -215,10 +186,10 @@ export function AccountKanbanBoard({
                           setActiveCardId(acc.id);
                           onAccountClick?.(acc);
                         }}
-                        className={`group relative p-3.5 bg-white hover:bg-slate-50/50 border rounded-xl shadow-xs hover:shadow-md transition-all duration-150 cursor-pointer flex flex-col gap-2.5 ${
+                        className={`group relative flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-xs transition-colors duration-150 hover:bg-indigo-50/30 hover:shadow-sm ${
                           isSelected
-                            ? 'border-[#4361ee] ring-2 ring-[#4361ee]/10'
-                            : 'border-slate-200/80 hover:border-indigo-300'
+                            ? 'border-[#4361ee] ring-2 ring-[#4361ee]/20'
+                            : 'border-slate-200 hover:border-indigo-300'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-1.5">
@@ -288,6 +259,6 @@ export function AccountKanbanBoard({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

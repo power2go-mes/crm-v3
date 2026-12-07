@@ -126,18 +126,18 @@ function SettingsContent() {
     <PageContainer maxWidth="full">
       <PermissionGate action="settings.view" showAccessDenied>
         <div className="space-y-6">
-          {/* Hero Banner with CRMHUB Cobalt Gradient & Rounded-3xl */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-tr from-[#3a5bf0] via-[#4361ee] to-[#4895ef] p-6 sm:p-8 text-white shadow-xl shadow-indigo-500/20">
+          {/* Shared CRM page heading */}
+          <div className="relative overflow-hidden rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-xs text-xs font-bold uppercase tracking-wider text-white mb-3">
+                <span className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#4361ee]">
                   <Shield className="h-3.5 w-3.5" />
                   System Governance & Administration
                 </span>
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                   Organization & Security Center
                 </h1>
-                <p className="mt-2 text-xs sm:text-sm text-indigo-100 font-medium leading-relaxed">
+                <p className="mt-1 text-sm leading-6 text-slate-500">
                   Configure singleton corporate parameters, custom entity schemas, dynamic role matrix, and automated data governance policies.
                 </p>
               </div>
@@ -146,7 +146,7 @@ function SettingsContent() {
                 {hasPermission('roles.view') && (
                   <Link
                     href="/settings/roles"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-slate-800 rounded-2xl text-xs font-bold shadow-md hover:bg-slate-50 transition active:scale-95"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
                     <span>Manage Roles</span>
                     <ArrowRight className="h-4 w-4 text-[#4361ee]" />
@@ -156,7 +156,7 @@ function SettingsContent() {
                   <button
                     disabled={company.isPending || company.isError || !company.data}
                     onClick={() => setIsEditModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/20 hover:bg-white/30 backdrop-blur-xs text-white rounded-2xl text-xs font-bold transition"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#4361ee] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#3451df]"
                   >
                     <Settings className="h-4 w-4" />
                     <span>Edit Company</span>

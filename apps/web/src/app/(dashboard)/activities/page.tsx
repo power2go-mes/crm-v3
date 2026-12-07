@@ -236,18 +236,22 @@ export default function ActivitiesHubPage() {
       <PermissionGate action="tasks.view" showAccessDenied>
         <div className="space-y-6">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
-            <div>
+          <div className="flex flex-col gap-5 rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm lg:flex-row lg:items-center lg:justify-between lg:p-8">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#eef2ff] text-[#4361ee]"><Clock className="h-6 w-6" /></div>
+              <div>
+              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#4361ee]">Sales engagement</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">Activities Hub</h1>
               <p className="text-sm text-slate-500 mt-1">
                 Unified workspace managing all tasks, outbound/inbound call logs, and customer meetings
               </p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setIsCallModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg shadow-xs hover:bg-slate-50 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 <PhoneCall className="w-3.5 h-3.5 text-[#4361ee]" />
                 Log Call
@@ -255,7 +259,7 @@ export default function ActivitiesHubPage() {
               <button
                 type="button"
                 onClick={() => setIsMeetingModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg shadow-xs hover:bg-slate-50 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 <Video className="w-3.5 h-3.5 text-[#4361ee]" />
                 Schedule Meeting
@@ -263,7 +267,7 @@ export default function ActivitiesHubPage() {
               <button
                 type="button"
                 onClick={() => setIsTaskModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#4361ee] hover:bg-[#3a5bf0] rounded-lg shadow-xs transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#4361ee] px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-indigo-200 transition hover:bg-[#3451df]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 New Task
@@ -272,14 +276,14 @@ export default function ActivitiesHubPage() {
           </div>
 
           {/* Type Tabs */}
-          <div className="border-b border-slate-200 flex items-center gap-6">
+          <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
             <button
               type="button"
               onClick={() => { setActiveTab('all'); setPage(1); }}
-              className={`pb-3 text-sm font-semibold transition border-b-2 ${
+              className={`whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === 'all'
-                  ? 'border-[#4361ee] text-[#4361ee] font-bold'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'bg-[#eef2ff] text-[#4361ee]'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
               All Activities
@@ -287,10 +291,10 @@ export default function ActivitiesHubPage() {
             <button
               type="button"
               onClick={() => { setActiveTab('task'); setPage(1); }}
-              className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-1.5 ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === 'task'
-                  ? 'border-[#4361ee] text-[#4361ee] font-bold'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'bg-[#eef2ff] text-[#4361ee]'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
               <CheckSquare className="w-4 h-4" />
@@ -299,10 +303,10 @@ export default function ActivitiesHubPage() {
             <button
               type="button"
               onClick={() => { setActiveTab('log_call'); setPage(1); }}
-              className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-1.5 ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === 'log_call'
-                  ? 'border-[#4361ee] text-[#4361ee] font-bold'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'bg-[#eef2ff] text-[#4361ee]'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
               <PhoneCall className="w-4 h-4" />
@@ -311,10 +315,10 @@ export default function ActivitiesHubPage() {
             <button
               type="button"
               onClick={() => { setActiveTab('meeting'); setPage(1); }}
-              className={`pb-3 text-sm font-semibold transition border-b-2 flex items-center gap-1.5 ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 activeTab === 'meeting'
-                  ? 'border-[#4361ee] text-[#4361ee] font-bold'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
+                  ? 'bg-[#eef2ff] text-[#4361ee]'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
               }`}
             >
               <Video className="w-4 h-4" />
@@ -323,7 +327,7 @@ export default function ActivitiesHubPage() {
           </div>
 
           {/* DataGrid */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-4">
+          <div className="space-y-5 rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-slate-400" />
@@ -357,6 +361,7 @@ export default function ActivitiesHubPage() {
             <DataGrid
               data={activities}
               columns={columns}
+              mobileLayout="cards"
               keyExtractor={(act) => act.id}
               isLoading={isLoading}
             />

@@ -123,7 +123,7 @@ export function NotificationCenter() {
             : 'Notifications'
         }
         title="Notifications"
-        className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+        className="crm-shell-control relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-primary/20"
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 ? (

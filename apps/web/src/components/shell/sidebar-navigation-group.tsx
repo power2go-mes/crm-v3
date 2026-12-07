@@ -41,7 +41,7 @@ export function SidebarNavigationGroup({
             onClick={onNavigate}
             title={single.label}
             aria-current={isActive ? 'page' : undefined}
-            className={`flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200 ${
+            className={`crm-nav-item flex items-center justify-center w-11 h-11 rounded-2xl transition-[background-color,color,box-shadow] duration-200 ${
               isActive
                 ? 'bg-[#4361ee] text-white shadow-md shadow-indigo-500/25 font-bold'
                 : 'text-slate-400 hover:bg-slate-50 hover:text-slate-800'
@@ -75,7 +75,7 @@ export function SidebarNavigationGroup({
         <button
           type="button"
           onClick={() => setIsFlyoutOpen(!isFlyoutOpen)}
-          className={`flex items-center justify-center w-11 h-11 rounded-2xl transition-all duration-200 ${
+          className={`crm-nav-item flex items-center justify-center w-11 h-11 rounded-2xl transition-[background-color,color,box-shadow] duration-200 ${
             hasGroupActiveItem
               ? 'bg-[#4361ee] text-white shadow-md shadow-indigo-500/25 font-bold'
               : 'text-slate-400 hover:bg-slate-50 hover:text-slate-800'
@@ -104,7 +104,7 @@ export function SidebarNavigationGroup({
                       setIsFlyoutOpen(false);
                       onNavigate?.();
                     }}
-                    className={`block px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
+                    className={`crm-nav-item block px-3 py-2 rounded-xl text-xs font-semibold transition-colors duration-200 ${
                       isActive
                         ? 'bg-[#eef2ff] text-[#4361ee] font-bold'
                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -130,7 +130,7 @@ export function SidebarNavigationGroup({
         <Link
           href={single.href}
           onClick={onNavigate}
-          className={`w-full flex items-center space-x-3 px-4 py-3 rounded-2xl text-xs font-semibold transition-all duration-150 ${
+          className={`crm-nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-2xl text-xs font-semibold transition-[background-color,color,box-shadow] duration-200 ${
             isActive
               ? 'bg-[#4361ee] text-white shadow-md shadow-indigo-500/25 font-bold'
               : 'text-slate-500 hover:bg-[#f8faff] hover:text-slate-800'
@@ -182,7 +182,7 @@ export function SidebarNavigationGroup({
                 key={item.id}
                 href={item.href}
                 onClick={onNavigate}
-                className={`relative flex items-center w-full px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
+                className={`crm-nav-item relative flex items-center w-full px-3.5 py-2 rounded-xl text-xs font-medium transition-colors duration-200 ${
                   isActive
                     ? 'bg-[#eef2ff] text-[#4361ee] font-bold shadow-2xs'
                     : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'

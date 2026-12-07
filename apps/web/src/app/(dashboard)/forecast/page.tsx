@@ -10,7 +10,6 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/components/providers/auth-provider';
 import { DataGrid, type ColumnDef } from '@/components/ui/data-grid/data-grid';
 import { PaginationBar } from '@/components/ui/data-grid/pagination-bar';
-import { ListToolbar } from '@/components/ui/data-grid/list-toolbar';
 import { OpportunityStageBadge } from '@/components/opportunities/opportunity-stage-badge';
 import { ForecastChartView } from '@/components/forecast/forecast-chart-view';
 import { ForecastSplitView } from '@/components/forecast/forecast-split-view';
@@ -40,8 +39,8 @@ type PeriodRange = 'all' | 'month' | 'quarter' | 'year';
 
 export default function ForecastPage() {
   const { user } = useAuth();
-  const [viewMode, setViewMode] = useState<ViewMode>('table');
-  const [search, setSearch] = useState('');
+  const [viewMode] = useState<ViewMode>('table');
+  const search = '';
   const [selectedStage, setSelectedStage] = useState<string>('all');
   const [selectedRep, setSelectedRep] = useState<string>('all');
   const [period, setPeriod] = useState<PeriodRange>('all');
@@ -91,7 +90,7 @@ export default function ForecastPage() {
   }, [period]);
 
   // 1. Authenticated database-side aggregation RPC (Zero client-side full-table scanning)
-  const { data: metricsData, isLoading: isAggLoading, refetch: refetchMetrics } = useQuery({
+  const { data: metricsData, isLoading: isAggLoading, isError: isAggError, refetch: refetchMetrics } = useQuery({
     queryKey: ['forecast-pipeline-metrics'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('forecast_pipeline_metrics');
@@ -373,41 +372,35 @@ export default function ForecastPage() {
   ];
 
   return (
-    <PageContainer>
+    <PageContainer maxWidth="full" className="min-h-screen bg-[#f4f6fa]">
       <PermissionGate action="opportunities.view" showAccessDenied>
-        <div className="space-y-6">
-          <ListToolbar
-            title="Sales Forecast"
-            viewType={period}
-            viewTypeOptions={[
-              { label: 'All Time', value: 'all' },
-              { label: 'This Month', value: 'month' },
-              { label: 'This Quarter', value: 'quarter' },
-              { label: 'This Year', value: 'year' },
-            ]}
-            onViewTypeChange={(p) => {
-              setPeriod(p as PeriodRange);
-              setPage(1);
-            }}
-            viewMode={viewMode}
-            showLeadViews={true}
-            showKanban={false}
-            onViewModeChange={setViewMode}
-            searchValue={search}
-            onSearchChange={(val) => {
-              setSearch(val);
-              setPage(1);
-            }}
-            onReload={() => {
-              void refetchMetrics();
-              void refetchTable();
-            }}
-            onExportAll={exportForecastCSV}
-          />
+        <div className="space-y-5">
+          <section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-2xs">
+            <div className="flex flex-wrap items-end justify-between gap-4 px-5 pb-2 pt-5 sm:px-7">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-500">Sales intelligence</p>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Sales Forecast</h1>
+                <p className="mt-1 text-sm text-slate-500">See pipeline health, expected revenue, and where each deal stands.</p>
+              </div>
+              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">7-stage pipeline</span>
+            </div>
+            <div className="border-t border-slate-100 px-5 py-3 sm:px-7">
+              <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-[#f8faff] px-3 py-2 text-sm font-medium text-slate-700">
+                <Calendar className="size-4 text-indigo-500" aria-hidden="true" />
+                <span className="sr-only">Forecast period</span>
+                <select value={period} onChange={(event) => { setPeriod(event.target.value as PeriodRange); setPage(1); }} className="cursor-pointer bg-transparent outline-none">
+                  <option value="all">All Time</option>
+                  <option value="month">This Month</option>
+                  <option value="quarter">This Quarter</option>
+                  <option value="year">This Year</option>
+                </select>
+              </label>
+            </div>
+          </section>
 
           {/* Sub-toolbar controls for Sales Rep and Stage filtering */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-xs">
-            <div className="flex flex-wrap items-center gap-3">
+          <section aria-label="Forecast filters" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-2xs sm:px-6">
+            <div className="flex min-w-0 w-full flex-wrap items-center gap-3 sm:w-auto">
               {/* Sales Rep Selector */}
               <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 shadow-2xs">
                 <Users className="w-3.5 h-3.5 text-slate-400" />
@@ -430,7 +423,7 @@ export default function ForecastPage() {
               </div>
 
               {/* Stage Quick Filter */}
-              <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+              <div className="flex max-w-full items-center gap-1 overflow-x-auto bg-slate-100 p-0.5 rounded-lg border border-slate-200">
                 {[
                   { id: 'all', label: 'All Deals' },
                   { id: 'open', label: 'Open Pipeline' },
@@ -444,7 +437,7 @@ export default function ForecastPage() {
                       setSelectedStage(tab.id);
                       setPage(1);
                     }}
-                    className={`px-2.5 py-1 text-xs rounded-md transition ${
+                    className={`shrink-0 whitespace-nowrap px-2.5 py-1 text-xs rounded-md transition ${
                       selectedStage === tab.id
                         ? 'bg-white text-slate-900 font-semibold shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -481,66 +474,27 @@ export default function ForecastPage() {
               <Download className="w-3.5 h-3.5" />
               {isExporting ? 'Exporting...' : 'Export CSV'}
             </button>
-          </div>
+          </section>
 
-          {/* Top KPI Cards (Aggregate across full dataset) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Unweighted Open Pipeline</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">
-                  ${Math.round(stats.unweightedPipeline).toLocaleString()}
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">{stats.openDealsCount} active open opportunities</p>
+          <section aria-label="Forecast overview" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: 'Open pipeline', value: stats.unweightedPipeline, detail: `${stats.openDealsCount} active opportunities`, icon: DollarSign },
+              { label: 'Weighted forecast', value: stats.weightedPipeline, detail: `${Math.round(stats.blendedConfidence)}% blended confidence`, icon: Target, featured: true },
+              { label: 'Closed won', value: stats.closedWonRevenue, detail: `${stats.wonDealsCount} deals realized`, icon: CheckCircle2 },
+              { label: 'Total commit', value: stats.totalCommitVolume, detail: 'Won revenue + weighted open', icon: TrendingUp },
+            ].map(({ label, value, detail, icon: Icon, featured }) => (
+              <div key={label} className={`relative flex min-h-40 flex-col justify-between overflow-hidden rounded-3xl p-5 shadow-2xs sm:p-6 ${featured ? 'bg-[#4361ee] text-white shadow-lg shadow-indigo-500/15' : 'border border-slate-100 bg-white text-slate-950'}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <p className={`text-sm font-medium ${featured ? 'text-indigo-100' : 'text-slate-500'}`}>{label}</p>
+                  <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${featured ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-600'}`}><Icon className="size-5" aria-hidden="true" /></span>
+                </div>
+                <div>
+                  <p className="text-3xl font-bold tracking-tight tabular-nums">{isAggError ? 'Unavailable' : isAggLoading ? '…' : `$${Math.round(value).toLocaleString()}`}</p>
+                  <p className={`mt-1 text-xs ${featured ? 'text-indigo-100' : 'text-slate-500'}`}>{isAggError ? 'Forecast data could not be loaded' : detail}</p>
+                </div>
               </div>
-              <div className="p-3 bg-[#eef2ff] text-[#4361ee] rounded-xl">
-                <DollarSign className="w-6 h-6" />
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Weighted Forecast</p>
-                <p className="text-2xl font-bold text-[#4361ee] mt-1">
-                  ${Math.round(stats.weightedPipeline).toLocaleString()}
-                </p>
-                <p className="text-[11px] text-[#4361ee] font-medium mt-0.5">
-                  {Math.round(stats.blendedConfidence)}% blended win confidence
-                </p>
-              </div>
-              <div className="p-3 bg-[#eef2ff] text-[#4361ee] rounded-xl">
-                <Target className="w-6 h-6" />
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Closed Won Revenue</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">
-                  ${Math.round(stats.closedWonRevenue).toLocaleString()}
-                </p>
-                <p className="text-[11px] text-[#4361ee] font-semibold mt-0.5">
-                  {stats.wonDealsCount} won deals (100% attained)
-                </p>
-              </div>
-              <div className="p-3 bg-[#eef2ff] text-[#4361ee] rounded-xl">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Commit Volume</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">
-                  ${Math.round(stats.totalCommitVolume).toLocaleString()}
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">Won Revenue + Weighted Open</p>
-              </div>
-              <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
-                <TrendingUp className="w-6 h-6" />
-              </div>
-            </div>
-          </div>
+            ))}
+          </section>
 
           {/* Missing / Unassigned Stage Data Notice */}
           {stats.unassignedDealsCount > 0 && (
@@ -563,7 +517,7 @@ export default function ForecastPage() {
 
           {viewMode === 'card' && (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {opportunities.map((opp) => {
                   const canonical = normalizeOpportunityStage(opp.stage);
                   const amount = Number(opp.amount || 0);
@@ -572,11 +526,11 @@ export default function ForecastPage() {
                   const weighted = canonical === 'closed_won' ? amount : canonical === 'closed_lost' ? 0 : (amount * prob) / 100;
 
                   return (
-                    <article key={opp.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <article key={opp.id} className="min-w-0 rounded-2xl border border-slate-100 bg-white p-5 shadow-2xs transition-shadow hover:shadow-sm">
                       <div className="flex items-start justify-between gap-2">
                         <Link
                           href={`/opportunities/${opp.id}`}
-                          className="text-base font-semibold text-slate-900 hover:text-[#4361ee] transition truncate"
+                          className="line-clamp-2 min-w-0 text-base font-semibold text-slate-900 transition hover:text-[#4361ee]"
                         >
                           {opp.name}
                         </Link>
@@ -626,11 +580,13 @@ export default function ForecastPage() {
           {viewMode === 'table' && (
             <>
               {/* Interactive 7-Stage Pipeline Breakdown Bars */}
-              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                    Approved 7-Stage Opportunity Pipeline Distribution
-                  </h2>
+              <section aria-label="Opportunity pipeline distribution" className="space-y-5 rounded-3xl border border-slate-100 bg-white p-5 shadow-2xs sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-500">Pipeline distribution</p>
+                    <h2 className="mt-1 text-lg font-semibold text-slate-950">Deals across seven stages</h2>
+                    <p className="mt-1 text-xs text-slate-500">Select a stage to focus the deal list.</p>
+                  </div>
                   {selectedStage !== 'all' && (
                     <button
                       type="button"
@@ -642,7 +598,7 @@ export default function ForecastPage() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
+                <div className="flex snap-x gap-3 overflow-x-auto pb-2">
                   {stageBreakdown.map((stage) => {
                     const isSelected = selectedStage === stage.id;
                     return (
@@ -653,19 +609,21 @@ export default function ForecastPage() {
                           setSelectedStage(isSelected ? 'all' : stage.id);
                           setPage(1);
                         }}
-                        className={`p-3 rounded-lg border text-left transition flex flex-col justify-between cursor-pointer ${
+                        aria-pressed={isSelected}
+                        className={`flex min-h-36 min-w-44 flex-1 snap-start flex-col justify-between rounded-2xl border p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ${
                           isSelected
-                            ? 'bg-[#eef2ff] border-indigo-100 ring-2 ring-blue-400/20 shadow-xs'
-                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200'
+                            ? 'border-indigo-300 bg-indigo-50 shadow-sm ring-2 ring-indigo-100'
+                            : 'border-slate-100 bg-[#f8faff] hover:border-indigo-200 hover:bg-indigo-50/40'
                         }`}
                       >
                         <div>
-                          <p className={`text-[11px] font-bold truncate ${isSelected ? 'text-[#4361ee]' : 'text-slate-800'}`}>
+                          <p className={`truncate text-sm font-semibold ${isSelected ? 'text-[#4361ee]' : 'text-slate-800'}`}>
                             {stage.label}
                           </p>
                           <p className="text-[10px] text-slate-400 mt-0.5">
                             {stage.defaultProbability}% default • {stage.count} deals
                           </p>
+                          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200/70"><div className={`h-full rounded-full ${stage.isLost ? 'bg-rose-400' : stage.isWon ? 'bg-emerald-500' : 'bg-indigo-400'}`} style={{ width: `${Math.min(100, Math.max(0, stage.defaultProbability))}%` }} /></div>
                         </div>
                         <div className="mt-3 pt-2 border-t border-slate-200/80">
                           <p className="text-sm font-bold text-slate-900">${Math.round(stage.totalAmount).toLocaleString()}</p>
@@ -677,10 +635,14 @@ export default function ForecastPage() {
                     );
                   })}
                 </div>
-              </div>
+              </section>
 
               {/* DataGrid */}
-              <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-4">
+              <section aria-label="Forecast deals" className="space-y-4 rounded-3xl border border-slate-100 bg-white p-4 shadow-2xs sm:p-5">
+                <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+                  <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-500">Deal register</p><h2 className="mt-1 text-lg font-semibold text-slate-950">Forecast opportunities</h2></div>
+                  <p className="text-xs text-slate-500">{totalCount.toLocaleString()} records</p>
+                </div>
                 <DataGrid
                   data={opportunities}
                   columns={columns}
@@ -698,7 +660,7 @@ export default function ForecastPage() {
                     setPage(1);
                   }}
                 />
-              </div>
+              </section>
             </>
           )}
         </div>

@@ -3,14 +3,20 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { PageContainer } from '@/components/shell/page-container';
-import { PageHeader } from '@/components/shell/page-header';
 import { PermissionGate } from '@/components/auth/permission-gate';
 import { useAuth } from '@/components/providers/auth-provider';
 import { REPORT_CATALOG, useReport, exportReportToCSV } from '@/hooks/use-reports';
 import { useCustomReports } from '@/hooks/use-custom-reports';
 import type { ReportCategory, ReportDefinition } from '@/types/reports';
 import { DataGrid } from '@/components/ui/data-grid/data-grid';
-import { Plus, BarChart3, FileSpreadsheet, Trash2, ExternalLink, Share2 } from 'lucide-react';
+import { Plus, BarChart3, Trash2, ExternalLink, Share2, ArrowUpRight, Activity, Building2, Target, Users, Layers3 } from 'lucide-react';
+
+const reportCategoryStyle = {
+  leads: { icon: Users, accent: 'text-blue-600', background: 'bg-blue-50' },
+  opportunities: { icon: Target, accent: 'text-violet-600', background: 'bg-violet-50' },
+  accounts: { icon: Building2, accent: 'text-emerald-600', background: 'bg-emerald-50' },
+  activities: { icon: Activity, accent: 'text-amber-600', background: 'bg-amber-50' },
+} as const;
 
 export default function ReportsPage() {
   const { hasPermission } = useAuth();
@@ -38,14 +44,18 @@ export default function ReportsPage() {
 
   return (
     <PageContainer>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <PageHeader
-          title="Executive Reports"
-          subtitle="Standard analytics catalog, pipeline distribution, custom report builder, and performance exports."
-        />
+      <div className="flex flex-col gap-5 rounded-[28px] border border-slate-200/80 bg-white px-6 py-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#eef2ff] text-[#4361ee]"><BarChart3 className="h-6 w-6" /></div>
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#4361ee]">Analytics workspace</p>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Executive Reports</h1>
+            <p className="mt-1 text-sm text-slate-500">Explore live sales insights, then build the report your team needs.</p>
+          </div>
+        </div>
         <Link
           href="/reports/builder"
-          className="flex items-center gap-1.5 self-start rounded-lg bg-[#4361ee] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#4361ee] sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-[#4361ee] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:bg-[#3451df] sm:self-auto"
         >
           <Plus className="h-4 w-4" />
           Build Custom Report
@@ -54,7 +64,7 @@ export default function ReportsPage() {
 
       <PermissionGate action="reports.view" showAccessDenied>
         {/* Main Section Navigation: Standard vs Custom */}
-        <div className="mb-6 flex gap-4 border-b border-slate-200">
+        <div className="mt-5 mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
           <button
             onClick={() => {
               setMainTab('standard');
@@ -62,10 +72,10 @@ export default function ReportsPage() {
               setReportPage(1);
               setSearchTable('');
             }}
-            className={`border-b-2 pb-3 text-sm font-semibold transition-colors ${
+            className={`whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors ${
               mainTab === 'standard'
-                ? 'border-indigo-100 text-[#4361ee] dark:border-indigo-100 dark:text-[#4361ee]'
-                : 'border-transparent text-slate-500 hover:text-slate-800  dark:hover:text-slate-200'
+                ? 'bg-[#eef2ff] text-[#4361ee]'
+                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
             }`}
           >
             Standard Reports Catalog
@@ -77,10 +87,10 @@ export default function ReportsPage() {
               setReportPage(1);
               setSearchTable('');
             }}
-            className={`flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition-colors ${
+            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors ${
               mainTab === 'custom'
-                ? 'border-indigo-100 text-[#4361ee] dark:border-indigo-100 dark:text-[#4361ee]'
-                : 'border-transparent text-slate-500 hover:text-slate-800  dark:hover:text-slate-200'
+                ? 'bg-[#eef2ff] text-[#4361ee]'
+                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
             }`}
           >
             Custom Reports
@@ -95,7 +105,7 @@ export default function ReportsPage() {
         {/* CUSTOM REPORTS TAB */}
         {mainTab === 'custom' && (
           <div className="space-y-6">
-            <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
                   Sales Organization Custom Reports
@@ -138,11 +148,11 @@ export default function ReportsPage() {
             )}
 
             {!isLoadingCustom && customReports.length > 0 && (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {customReports.map((report) => (
                   <div
                     key={report.id}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:shadow-md"
+                    className="flex flex-col justify-between rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg hover:shadow-slate-200/60"
                   >
                     <div>
                       <div className="flex items-center justify-between">
@@ -206,7 +216,7 @@ export default function ReportsPage() {
             {!activeReportId && (
               <div>
                 {/* Category Filter Tabs */}
-                <div className="mb-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+                <div className="mb-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
                   {(
                     [
                       { id: 'all', label: 'All Reports' },
@@ -221,8 +231,8 @@ export default function ReportsPage() {
                       onClick={() => setSelectedCategory(tab.id)}
                       className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
                         selectedCategory === tab.id
-                          ? 'bg-[#4361ee] text-white'
-                          : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                          ? 'bg-[#4361ee] text-white shadow-sm'
+                          : 'bg-transparent text-slate-600 hover:bg-slate-100'
                       }`}
                     >
                       {tab.label}
@@ -231,36 +241,35 @@ export default function ReportsPage() {
                 </div>
 
                 {/* Catalog Cards Grid */}
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {filteredCatalog.map((report) => (
                     <div
                       key={report.id}
-                      className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:shadow-md"
+                      className="group flex min-h-56 flex-col justify-between rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg hover:shadow-slate-200/60"
                     >
                       <div>
                         <div className="flex items-center justify-between">
-                          <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-[#4361ee] dark:bg-[#4361ee]/30 dark:text-[#4361ee]">
-                            {report.category}
-                          </span>
+                          {(() => { const style = reportCategoryStyle[report.category]; const Icon = style?.icon ?? Layers3; return <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${style?.background ?? 'bg-slate-50'} ${style?.accent ?? 'text-slate-600'}`}><Icon className="h-5 w-5" /></span>; })()}
+                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{report.category}</span>
                         </div>
-                        <h3 className="mt-3 text-lg font-semibold text-slate-900">
+                        <h3 className="mt-5 text-lg font-semibold tracking-tight text-slate-900">
                           {report.title}
                         </h3>
-                        <p className="mt-2 text-sm text-slate-500">
+                        <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">
                           {report.description}
                         </p>
                       </div>
 
-                      <div className="mt-6 border-t pt-4">
+                      <div className="mt-6 border-t border-slate-100 pt-4">
                         <button
                           onClick={() => {
                             setActiveReportId(report.id);
                             setReportPage(1);
                             setSearchTable('');
                           }}
-                          className="w-full rounded-lg bg-slate-900 px-4 py-2 text-center text-sm font-medium text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                          className="inline-flex w-full items-center justify-between rounded-xl px-1 py-1 text-left text-sm font-semibold text-[#4361ee] transition group-hover:translate-x-0.5"
                         >
-                          View Report →
+                          View report <ArrowUpRight className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
@@ -324,7 +333,7 @@ export default function ReportsPage() {
                 {reportResult && (
                   <>
                     {/* Report Info & Summary KPI Cards */}
-                    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <div className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm">
                       <div>
                         <h2 className="text-xl font-bold text-slate-900">
                           {reportResult.title}
@@ -332,9 +341,9 @@ export default function ReportsPage() {
                         <p className="mt-1 text-sm text-slate-500">{reportResult.description}</p>
                       </div>
 
-                      <div className="mt-6 grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-4">
+                      <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-4">
                         {reportResult.summaryMetrics.map((metric, idx) => (
-                          <div key={idx}>
+                          <div key={idx} className="rounded-2xl bg-slate-50 p-4">
                             <span className="text-xs text-slate-500">{metric.label}</span>
                             <p className="mt-1 text-xl font-bold text-slate-900">
                               {metric.value}
@@ -349,7 +358,7 @@ export default function ReportsPage() {
 
                     {/* Visual Category Breakdown if available */}
                     {reportResult.breakdown.length > 0 && (
-                      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                      <div className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm">
                         <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
                           Segment Distribution
                         </h3>
@@ -377,7 +386,7 @@ export default function ReportsPage() {
                     )}
 
                     {/* Tabular Records Preview */}
-                    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                    <div className="rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm">
                       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <h3 className="text-base font-semibold text-slate-900">
                           Report Dataset Records ({reportResult.pageInfo

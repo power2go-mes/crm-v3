@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import type { CampaignWithRelations } from '@/types/campaigns';
 import Link from 'next/link';
+import { CAMPAIGN_STATUS_CHOICES } from '@/types/campaigns';
 import {
   Megaphone,
   DollarSign,
@@ -21,25 +22,16 @@ import {
 interface CampaignKanbanBoardProps {
   campaigns: CampaignWithRelations[];
   isLoading?: boolean;
+  showSummary?: boolean;
   onCampaignClick?: (campaign: CampaignWithRelations) => void;
+  canUpdate?: boolean;
+  onStatusChange?: (id: string, status: string) => Promise<void>;
 }
 
-const CAMPAIGN_STATUSES = [
-  { id: 'planning', name: 'Planning', color: '#6366f1', icon: Clock },
-  { id: 'active', name: 'Active / In Progress', color: '#10b981', icon: PlayCircle },
-  { id: 'completed', name: 'Completed', color: '#059669', icon: CheckCircle2 },
-  { id: 'on_hold', name: 'On Hold', color: '#f59e0b', icon: PauseCircle },
-  { id: 'cancelled', name: 'Cancelled', color: '#ef4444', icon: XCircle },
-] as const;
+const CAMPAIGN_STATUSES = CAMPAIGN_STATUS_CHOICES.map(({ id, label, color }) => ({ id, name: label, color }));
 
-function normalizeStatus(status?: string | null): string {
-  const norm = (status || 'planning').toLowerCase();
-  if (norm.includes('plan')) return 'planning';
-  if (norm.includes('act') || norm.includes('prog')) return 'active';
-  if (norm.includes('comp')) return 'completed';
-  if (norm.includes('hold')) return 'on_hold';
-  if (norm.includes('canc')) return 'cancelled';
-  return 'planning';
+export function normalizeCampaignBoardStatus(status?: string | null): string {
+  return CAMPAIGN_STATUSES.some((item) => item.id === status) ? status! : 'new';
 }
 
 function formatRevenue(val: number | string | null | undefined): string | null {
@@ -54,13 +46,29 @@ function formatRevenue(val: number | string | null | undefined): string | null {
 export function CampaignKanbanBoard({
   campaigns,
   isLoading = false,
+  showSummary = true,
   onCampaignClick,
+  canUpdate = false,
+  onStatusChange,
 }: CampaignKanbanBoardProps) {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dropStatus, setDropStatus] = useState<string | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState('');
+
+  async function moveCampaign(id: string, status: string) {
+    const campaign = campaigns.find((item) => item.id === id);
+    if (!campaign || !canUpdate || movingId || normalizeCampaignBoardStatus(campaign.status) === status) return;
+    setMovingId(id);setMoveError('');
+    try { await onStatusChange?.(id, status); }
+    catch (error) { setMoveError(error instanceof Error ? error.message : 'Could not move the Campaign.'); }
+    finally { setMovingId(null);setDraggedId(null);setDropStatus(null); }
+  }
 
   // Group campaigns by status
   const grouped = CAMPAIGN_STATUSES.reduce<Record<string, CampaignWithRelations[]>>((acc, s) => {
-    acc[s.id] = campaigns.filter((c) => normalizeStatus(c.status) === s.id);
+    acc[s.id] = campaigns.filter((c) => normalizeCampaignBoardStatus(c.status) === s.id);
     return acc;
   }, {});
 
@@ -85,9 +93,11 @@ export function CampaignKanbanBoard({
   }
 
   return (
-    <div className="space-y-4">
+    <section aria-label="Campaigns Kanban" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+      {moveError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{moveError}</p>}
+      {canUpdate && <p className="text-xs text-slate-500">Drag a Campaign to change its status.</p>}
       {/* Board Summary Metric Strip with CRMHUB Pill & Hero Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
+      {showSummary && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-400">Total Campaigns</p>
@@ -98,7 +108,7 @@ export function CampaignKanbanBoard({
           </div>
         </div>
 
-        <div className="bg-gradient-to-tr from-[#3a5bf0] to-[#4361ee] rounded-3xl p-5 text-white shadow-xl shadow-indigo-500/25 flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-3xl bg-[#4361ee] p-5 text-white shadow-sm">
           <div>
             <p className="text-xs font-semibold text-indigo-100">Expected Revenue</p>
             <p className="text-2xl font-black text-white mt-1">
@@ -114,7 +124,7 @@ export function CampaignKanbanBoard({
           <div>
             <p className="text-xs font-semibold text-slate-400">Active Campaigns</p>
             <p className="text-2xl font-black text-slate-900 mt-1">
-              {grouped.active?.length || 0}
+              {grouped.in_progress?.length || 0}
             </p>
           </div>
           <div className="h-10 w-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
@@ -133,55 +143,35 @@ export function CampaignKanbanBoard({
             <CheckCircle2 className="h-5 w-5" />
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Mobile Horizontal Snap Carousel / Desktop Multi-Column Grid */}
-      <div className="flex sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5 min-h-[580px] overflow-x-auto pb-4 pt-1 snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div className="flex min-w-0 snap-x snap-proximity gap-3 overflow-x-auto pb-3">
         {CAMPAIGN_STATUSES.map((status) => {
           const statusCampaigns = grouped[status.id] || [];
           const statusRevenue = statusCampaigns.reduce(
             (sum, c) => sum + (Number(c.expected_revenue) || 0),
             0
           );
-          const StatusIcon = status.icon;
 
           return (
             <div
               key={status.id}
-              className="flex flex-col bg-slate-50/80 border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs hover:shadow-xs transition-all duration-200 shrink-0 w-[85vw] sm:w-auto min-w-[280px] sm:min-w-0 snap-center"
+              onDragOver={(event) => { if (!draggedId) return; event.preventDefault();event.dataTransfer.dropEffect='move';setDropStatus(status.id); }}
+              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropStatus(null); }}
+              onDrop={(event) => { event.preventDefault();const id=event.dataTransfer.getData('text/plain');if(id===draggedId)void moveCampaign(id,status.id); }}
+              className={`flex min-h-96 min-w-[min(80vw,12rem)] flex-1 shrink-0 basis-48 snap-start flex-col overflow-hidden rounded-xl border bg-slate-50/80 transition-[border-color,box-shadow,background-color] duration-150 ${dropStatus===status.id?'border-[#4361ee] bg-indigo-50/50 shadow-[0_0_0_3px_rgba(67,97,238,.12)]':'border-stone-200/80'}`}
             >
               {/* Header */}
-              <div className="p-3.5 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs relative overflow-hidden">
-                <div
-                  className="absolute top-0 left-0 right-0 h-1"
-                  style={{ backgroundColor: status.color }}
-                />
-
-                <div className="flex items-center justify-between gap-1.5 pt-0.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="h-6 w-6 rounded-md flex items-center justify-center text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
-                      <StatusIcon className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-xs uppercase tracking-wider text-slate-800 truncate">
-                        {status.name}
-                      </span>
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200/60">
-                        {statusCampaigns.length}
-                      </span>
-                    </div>
-                  </div>
-
-                  {statusRevenue > 0 && (
-                    <span className="text-[11px] font-bold text-[#4361ee] shrink-0">
-                      ${(statusRevenue / 1000).toFixed(0)}k
-                    </span>
-                  )}
-                </div>
-              </div>
+              <header className="flex min-h-14 items-center gap-2 rounded-t-xl border-b border-slate-200 bg-white px-3.5 py-3.5">
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: status.color }} />
+                <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900" title={status.name}>{status.name}</h3>
+                {statusRevenue > 0 && <span className="shrink-0 text-[11px] font-semibold text-teal-800">${(statusRevenue / 1000).toFixed(0)}k</span>}
+                <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs tabular-nums text-stone-700">{statusCampaigns.length}</span>
+              </header>
 
               {/* Body */}
-              <div className="p-2.5 space-y-2.5 flex-1 overflow-y-auto max-h-[calc(100vh-270px)]">
+              <div className="max-h-[calc(100vh-16rem)] min-h-48 flex-1 space-y-2 overflow-y-auto p-2.5">
                 {statusCampaigns.length === 0 ? (
                   <div className="h-36 border border-dashed border-slate-200/90 rounded-xl bg-white/40 flex flex-col items-center justify-center gap-2 p-4 text-center">
                     <div className="h-8 w-8 rounded-full bg-slate-100/80 flex items-center justify-center text-slate-400">
@@ -200,14 +190,17 @@ export function CampaignKanbanBoard({
                     return (
                       <div
                         key={camp.id}
+                        draggable={canUpdate && !movingId}
+                        onDragStart={(event) => { setDraggedId(camp.id);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',camp.id); }}
+                        onDragEnd={() => { setDraggedId(null);setDropStatus(null); }}
                         onClick={() => {
                           setActiveCardId(camp.id);
                           onCampaignClick?.(camp);
                         }}
-                        className={`group relative p-3.5 bg-white hover:bg-slate-50/50 border rounded-xl shadow-xs hover:shadow-md transition-all duration-150 cursor-pointer flex flex-col gap-2.5 ${
+                        className={`group relative flex cursor-pointer flex-col gap-2.5 rounded-xl border bg-white p-3.5 shadow-xs transition-[background-color,border-color,box-shadow,opacity] duration-150 hover:bg-indigo-50/30 hover:shadow-sm ${draggedId===camp.id?'opacity-45':''} ${movingId===camp.id?'opacity-60':''} ${
                           isSelected
-                            ? 'border-[#4361ee] ring-2 ring-[#4361ee]/10'
-                            : 'border-slate-200/80 hover:border-indigo-300'
+                            ? 'border-[#4361ee] ring-2 ring-[#4361ee]/20'
+                            : 'border-slate-200 hover:border-indigo-300'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-1.5">
@@ -256,6 +249,11 @@ export function CampaignKanbanBoard({
                             </span>
                           )}
                         </div>
+                        {canUpdate && <label onClick={(event)=>event.stopPropagation()} className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 sm:hidden">Status
+                          <select aria-label={`Move ${camp.campaign_name} to status`} value={normalizeCampaignBoardStatus(camp.status)} disabled={Boolean(movingId)} onChange={(event)=>void moveCampaign(camp.id,event.target.value)} className="max-w-[70%] rounded-md border border-slate-200 bg-white px-2 py-1 text-slate-700">
+                            {CAMPAIGN_STATUSES.map((option)=><option key={option.id} value={option.id}>{option.name}</option>)}
+                          </select>
+                        </label>}
                       </div>
                     );
                   })
@@ -265,6 +263,6 @@ export function CampaignKanbanBoard({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

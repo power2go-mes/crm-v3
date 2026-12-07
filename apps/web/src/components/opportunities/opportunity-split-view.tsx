@@ -63,10 +63,10 @@ export function OpportunitySplitView({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-auto min-h-[736px] lg:h-[750px]">
+    <div className="grid grid-cols-1 gap-4 lg:min-h-[560px] lg:grid-cols-12">
       {/* Left List Pane */}
-      <div className="lg:col-span-5 h-[360px] bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col shadow-xs lg:h-auto">
-        <div className="p-3 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+      <div className="flex h-[360px] max-h-[720px] flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-xs lg:col-span-4 lg:h-auto">
+        <div className="flex items-center justify-between border-b border-slate-100 bg-[#f8faff] p-4 text-xs font-bold uppercase tracking-wider text-slate-500">
           <span>Opportunities ({opportunities.length})</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-slate-100">
@@ -104,7 +104,7 @@ export function OpportunitySplitView({
       </div>
 
       {/* Right Detail Preview Pane */}
-      <div className="lg:col-span-7 min-h-[360px] bg-white border border-slate-200 rounded-xl p-6 overflow-y-auto shadow-xs flex flex-col justify-between">
+      <div className="flex min-h-[360px] flex-col justify-between overflow-y-auto rounded-2xl border border-slate-100 bg-white p-6 shadow-xs lg:col-span-8">
         {activeOpp ? (
           <div className="space-y-6">
             {/* Header */}

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface PaginationBarProps {
@@ -18,6 +18,7 @@ export function PaginationBar({
   onPageChange,
   onPageSizeChange,
 }: PaginationBarProps) {
+  const pageSizeId = useId();
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const startRecord = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endRecord = Math.min(currentPage * pageSize, totalCount);
@@ -37,7 +38,7 @@ export function PaginationBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-white border-t border-slate-100 text-xs text-slate-500 rounded-b-3xl">
+    <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-3.5 bg-white border-t border-slate-100 text-xs text-slate-500 rounded-b-3xl sm:px-5">
       {/* Records Count & Page Size Selector */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <span>
@@ -47,11 +48,11 @@ export function PaginationBar({
         </span>
 
         <div className="flex items-center gap-1.5 sm:ml-2">
-          <label htmlFor="pageSizeSelect" className="text-slate-400">
+          <label htmlFor={pageSizeId} className="text-slate-600">
             Per page:
           </label>
           <select
-            id="pageSizeSelect"
+            id={pageSizeId}
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
             className="text-xs font-semibold text-slate-700 bg-[#f8faff] border border-slate-200/70 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[#4361ee] cursor-pointer"
@@ -65,7 +66,7 @@ export function PaginationBar({
       </div>
 
       {/* Page Numbers with CRMHUB Blue Active State */}
-      <div className="flex items-center gap-1">
+      <div className="flex max-w-full items-center gap-1 overflow-x-auto">
         <button
           type="button"
           onClick={() => onPageChange(currentPage - 1)}
@@ -76,13 +77,15 @@ export function PaginationBar({
           <ChevronLeft className="h-4 w-4" />
         </button>
 
+        <span className="px-1 font-semibold text-slate-700 sm:hidden">Page {currentPage} of {totalPages}</span>
         {pages.map((p, idx) =>
           typeof p === 'number' ? (
             <button
               key={`page-${p}`}
               type="button"
               onClick={() => onPageChange(p)}
-              className={`h-7 w-7 rounded-lg text-xs font-bold transition-all ${
+              aria-current={p === currentPage ? 'page' : undefined}
+              className={`hidden h-7 w-7 rounded-lg text-xs font-bold transition-all sm:inline-flex sm:items-center sm:justify-center ${
                 p === currentPage
                   ? 'bg-[#4361ee] text-white shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-50'
@@ -91,7 +94,7 @@ export function PaginationBar({
               {p}
             </button>
           ) : (
-            <span key={`dots-${idx}`} className="px-1 text-slate-300">
+            <span key={`dots-${idx}`} className="hidden px-1 text-slate-400 sm:inline">
               ...
             </span>
           )

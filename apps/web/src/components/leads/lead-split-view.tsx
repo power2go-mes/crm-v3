@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { LeadWithRelations, LeadUpdate, LeadConversionPayload } from '@/types/leads';
+import type { LeadWithRelations } from '@/types/leads';
 import { LeadStatusBadge } from './lead-status-badge';
 import Link from 'next/link';
 import {
   Building2,
   Mail,
   Phone,
-  DollarSign,
+  ChevronRight,
   UserCheck,
   MapPin,
   ExternalLink,
@@ -52,12 +52,12 @@ export function LeadSplitView({
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[480px] lg:h-[700px] animate-pulse">
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-16 bg-slate-800/60 rounded-lg" />
+            <div key={i} className="h-16 bg-slate-100 rounded-lg" />
           ))}
         </div>
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6" />
+        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6" />
       </div>
     );
   }
@@ -71,28 +71,30 @@ export function LeadSplitView({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-[736px] lg:min-h-[650px]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:min-h-[560px]">
       {/* Left Pane: List */}
-      <div className="lg:col-span-5 bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-2xs flex h-[360px] flex-col max-h-[720px] lg:h-auto">
+      <div className="lg:col-span-4 bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-xs flex h-[360px] flex-col max-h-[720px] lg:h-auto">
         <div className="p-4 bg-[#f8faff] border-b border-slate-100 flex items-center justify-between text-xs font-bold text-slate-500 uppercase tracking-wider">
           <span>Leads ({leads.length})</span>
         </div>
-        <div className="min-h-0 divide-y divide-slate-100 overflow-y-auto flex-1">
+        <div className="min-h-0 space-y-1 overflow-y-auto flex-1 p-2">
           {leads.map((lead) => {
             const isSelected = lead.id === activeLead?.id;
             const leadName = `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Untitled Lead';
 
             return (
-              <div
+              <button
+                type="button"
+                aria-pressed={isSelected}
                 key={lead.id}
                 onClick={() => handleSelect(lead)}
-                className={`p-4 transition cursor-pointer flex items-center justify-between gap-3 ${
-                  isSelected ? 'bg-[#eef2ff]/80 border-l-4 border-[#4361ee]' : 'hover:bg-slate-50'
+                className={`flex w-full items-center gap-3 rounded-lg border border-transparent px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 ${
+                  isSelected ? 'bg-indigo-50 !border-indigo-200' : 'hover:bg-slate-50'
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="font-bold text-sm text-slate-800 truncate">{leadName}</div>
-                  <div className="text-xs text-slate-400 truncate flex items-center gap-1.5 mt-0.5 font-medium">
+                  <div className="text-xs text-slate-600 truncate flex items-center gap-1.5 mt-0.5 font-medium">
                     {lead.company_name && <span>{lead.company_name}</span>}
                     {lead.company_name && lead.email && <span>•</span>}
                     {lead.email && <span className="truncate">{lead.email}</span>}
@@ -107,21 +109,22 @@ export function LeadSplitView({
                     </span>
                   )}
                 </div>
-              </div>
+                <ChevronRight aria-hidden="true" className={`size-4 shrink-0 ${isSelected ? 'text-indigo-600' : 'text-slate-400'}`} />
+              </button>
             );
           })}
         </div>
       </div>
 
       {/* Right Pane: Detail Quick Preview */}
-      <div className="lg:col-span-7 min-h-[360px] bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-2xs flex flex-col">
+      <div className="lg:col-span-8 min-h-[360px] bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-xs flex flex-col">
         {activeLead ? (
           <div className="flex flex-col h-full">
             {/* Header */}
-            <div className="p-5 bg-[#f8faff] border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-4 sm:p-6 bg-linear-to-br from-indigo-50 to-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2.5">
-                  <h3 className="text-lg font-bold text-slate-900">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h3 className="break-words text-xl font-semibold text-slate-900">
                     {`${activeLead.first_name || ''} ${activeLead.last_name || ''}`.trim() || 'Untitled Lead'}
                   </h3>
                   <LeadStatusBadge status={activeLead.status} />
@@ -135,7 +138,7 @@ export function LeadSplitView({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onEditLead?.(activeLead)}
@@ -159,7 +162,7 @@ export function LeadSplitView({
                 <Link
                   href={detailHref?.(activeLead.id) ?? `/leads/${activeLead.id}`}
                   onClick={() => onOpenDetail?.(activeLead.id)}
-                  className="px-3 py-1.5 rounded-lg bg-[#4361ee] hover:bg-[#4361ee] text-xs font-medium text-white transition inline-flex items-center gap-1.5 shadow-sm"
+                  className="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-xs font-medium text-indigo-700 border border-indigo-200 transition inline-flex items-center gap-1.5 shadow-sm"
                 >
                   <span>Full View</span>
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -168,14 +171,14 @@ export function LeadSplitView({
             </div>
 
             {/* Content Details */}
-            <div className="p-5 space-y-6 overflow-y-auto flex-1 text-sm text-slate-200">
+            <div className="p-5 space-y-6 overflow-y-auto flex-1 text-sm text-slate-800">
               {/* Contact Information */}
               <div>
-                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-3">
                   Contact Information
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="flex items-center gap-2 p-2.5 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                  <div className="flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
                     <Mail className="h-4 w-4 text-[#4361ee] flex-shrink-0" />
                     <div className="min-w-0">
                       <span className="block text-[10px] text-slate-500 uppercase">Email</span>
@@ -183,7 +186,7 @@ export function LeadSplitView({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 p-2.5 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                  <div className="flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
                     <Phone className="h-4 w-4 text-[#4361ee] flex-shrink-0" />
                     <div className="min-w-0">
                       <span className="block text-[10px] text-slate-500 uppercase">Phone</span>
@@ -192,7 +195,7 @@ export function LeadSplitView({
                   </div>
 
                   {(activeLead.city || activeLead.country) && (
-                    <div className="flex items-center gap-2 p-2.5 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                    <div className="flex items-center gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
                       <MapPin className="h-4 w-4 text-rose-400 flex-shrink-0" />
                       <div className="min-w-0">
                         <span className="block text-[10px] text-slate-500 uppercase">Location</span>
@@ -207,45 +210,45 @@ export function LeadSplitView({
 
               {/* Commercial & Qualification */}
               <div>
-                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-3">
                   Commercial & Source
                 </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="p-3 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <span className="block text-[10px] text-slate-500 uppercase">Annual Revenue</span>
                     <span className="font-semibold text-[#4361ee] text-sm">
                       {activeLead.annual_revenue ? `$${Number(activeLead.annual_revenue).toLocaleString()}` : '—'}
                     </span>
                   </div>
 
-                  <div className="p-3 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <span className="block text-[10px] text-slate-500 uppercase">Industry</span>
-                    <span className="font-medium text-sm">{activeLead.industry || '—'}</span>
+                    <span className="min-w-0 break-words font-medium text-sm">{activeLead.industry || '—'}</span>
                   </div>
 
-                  <div className="p-3 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <span className="block text-[10px] text-slate-500 uppercase">Lead Source</span>
-                    <span className="font-medium text-sm">{activeLead.lead_source || '—'}</span>
+                    <span className="min-w-0 break-words font-medium text-sm">{activeLead.lead_source || '—'}</span>
                   </div>
                 </div>
               </div>
 
               {/* Ownership */}
               <div>
-                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">
+                <h4 className="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-3">
                   Sales Assignment
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <span className="block text-[10px] text-slate-500 uppercase">Lead Owner</span>
-                    <span className="font-medium text-sm">
+                    <span className="min-w-0 break-words font-medium text-sm">
                       {activeLead.lead_owner?.first_name ? `${activeLead.lead_owner.first_name} (${activeLead.lead_owner.email})` : '—'}
                     </span>
                   </div>
 
-                  <div className="p-3 bg-slate-950/40 border border-slate-800/80 rounded-lg">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
                     <span className="block text-[10px] text-slate-500 uppercase">Assigned BDO</span>
-                    <span className="font-medium text-sm flex items-center gap-1.5">
+                    <span className="min-w-0 break-words font-medium text-sm flex items-center gap-1.5">
                       <UserCheck className="h-3.5 w-3.5 text-[#4361ee]" />
                       {activeLead.sub_owner?.first_name ? `${activeLead.sub_owner.first_name} (${activeLead.sub_owner.email})` : 'Unassigned'}
                     </span>

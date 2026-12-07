@@ -18,6 +18,7 @@ import { PaginationBar } from '@/components/ui/data-grid/pagination-bar';
 import { DataGrid, type ColumnDef } from '@/components/ui/data-grid/data-grid';
 import { LeadStatusBadge } from '@/components/leads/lead-status-badge';
 import { LeadKanbanBoard } from '@/components/leads/lead-kanban-board';
+import { LeadViewSummary } from '@/components/leads/lead-view-summary';
 import { leadDetailHref, storeLeadNavigation } from '@/hooks/use-lead-navigation';
 import { LeadSplitView } from '@/components/leads/lead-split-view';
 import { LeadChartView, type LeadChartSelection } from '@/components/leads/lead-chart-view';
@@ -32,6 +33,7 @@ import {
   useDeleteLeadMutation,
   useBulkDeleteLeadsMutation,
   useBulkUpdateLeadsMutation,
+  useUpdateLeadMutation,
   useLeadStatuses,
   useConvertLeadMutation,
 } from '@/hooks/use-leads';
@@ -112,8 +114,8 @@ export default function LeadsPage() {
     refetch,
   } = useLeads(
     {
-      page,
-      pageSize,
+      page: viewMode === 'kanban' ? 1 : page,
+      pageSize: viewMode === 'kanban' ? 100 : pageSize,
       sortBy,
       sortOrder,
     },
@@ -121,13 +123,16 @@ export default function LeadsPage() {
       ...filters,
       search: searchTerm,
     },
-    viewType
+    viewType,
+    true,
+    viewMode === 'kanban' && viewType === 'all'
   );
 
   // Mutations
   const saveForm = useSaveLeadForm();
   const deleteMutation = useDeleteLeadMutation();
   const bulkUpdate = useBulkUpdateLeadsMutation();
+  const updateLead = useUpdateLeadMutation();
   const stages = useLeadStatuses();
   const [bulkField, setBulkField] = useState('status');
   const [bulkValue, setBulkValue] = useState('');
@@ -409,6 +414,8 @@ export default function LeadsPage() {
             </div>
           )}
 
+          <LeadViewSummary filters={filters} search={searchTerm} viewType={viewType} includeConverted={viewMode === 'kanban' && viewType === 'all'} />
+
           {/* Bulk Selection Bar */}
           {viewMode !== 'chart' && <BulkActionBar
             selectedCount={selectedIds.length}
@@ -452,7 +459,9 @@ export default function LeadsPage() {
           {/* Views */}
           {viewMode === 'table' && (
             <>
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
               <DataGrid
+                mobileLayout="cards"
                 columns={viewType === 'converted' ? columns.filter(column => column.id !== 'actions') : columns}
                 data={leads}
                 keyExtractor={(l) => l.id}
@@ -464,6 +473,7 @@ export default function LeadsPage() {
                 onSort={handleSort}
                 isLoading={isLeadsLoading}
               />
+              </div>
               <PaginationBar
                 currentPage={page}
                 pageSize={pageSize}
@@ -478,25 +488,48 @@ export default function LeadsPage() {
           )}
 
           {viewMode === 'kanban' && (
-            <LeadKanbanBoard
-              leads={leads}
-              isLoading={isLeadsLoading}
-            />
+            <>
+              {totalCount > leads.length && <p className="text-xs text-slate-500">Showing the most recent {leads.length} of {totalCount} Leads on this board.</p>}
+              <LeadKanbanBoard
+                leads={leads}
+                isLoading={isLeadsLoading}
+                canUpdate={hasPermission('leads.update') && viewType !== 'converted'}
+                onStageChange={async (leadId, status) => {
+                  await updateLead.mutateAsync({ id: leadId, updates: { status } });
+                }}
+              />
+            </>
           )}
 
           {viewMode === 'card' && (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {leads.map(lead => <article key={lead.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <Link href={leadDetailHref(lead.id)} onClick={() => rememberLead(lead.id)} className="text-base font-semibold text-slate-900 hover:text-[#4361ee]">{lead.title || `${lead.first_name ?? ''} ${lead.last_name ?? ''}`.trim() || 'Untitled Lead'}</Link>
-                  <div className="mt-3 flex items-center justify-between"><LeadStatusBadge status={lead.status}/><span className="text-xs text-slate-500">{lead.lead_source || 'No source'}</span></div>
-                  <p className="mt-3 text-sm text-slate-600">{lead.company_name || 'No company'}</p>
-                  <p className="mt-1 text-sm text-slate-600">{lead.email || 'No email'}</p>
-                  <div className="mt-4 flex justify-end gap-3 border-t border-slate-100 pt-3 text-sm">
-                    <Link href={leadDetailHref(lead.id)} onClick={() => rememberLead(lead.id)} className="text-[#4361ee]">View</Link>
-                    {hasPermission('leads.update') && <button onClick={() => setEditingLead(lead)} className="text-[#4361ee]">Edit</button>}
-                  </div>
-                </article>)}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {leads.map(lead => {
+                  const name = [lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.title || 'Untitled Lead';
+                  const owner = lead.sub_owner ?? lead.lead_owner;
+                  const ownerName = owner ? [owner.first_name, owner.last_name].filter(Boolean).join(' ') || owner.email : 'Unassigned';
+                  return <article key={lead.id} className="flex min-h-56 min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={leadDetailHref(lead.id)} onClick={() => rememberLead(lead.id)}
+                        className="line-clamp-2 min-w-0 text-base font-semibold leading-snug text-slate-950 hover:text-indigo-700">
+                        {name}
+                      </Link>
+                      <LeadStatusBadge status={lead.status}/>
+                    </div>
+                    {lead.company_name && <p className="mt-3 truncate text-sm text-slate-600" title={lead.company_name}>{lead.company_name}</p>}
+                    {lead.email && <p className="mt-1 truncate text-sm text-slate-500" title={lead.email}>{lead.email}</p>}
+                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs">
+                      <span className="truncate text-slate-600" title={ownerName}>{ownerName}</span>
+                      {lead.annual_revenue != null && <span className="shrink-0 font-semibold tabular-nums text-teal-800">
+                        ${Number(lead.annual_revenue).toLocaleString()}
+                      </span>}
+                    </div>
+                    <div className="mt-3 flex gap-4 text-sm">
+                      <Link href={leadDetailHref(lead.id)} onClick={() => rememberLead(lead.id)} className="font-medium text-indigo-700 hover:underline">View details</Link>
+                      {hasPermission('leads.update') && <button type="button" onClick={() => setEditingLead(lead)} className="font-medium text-slate-700 hover:underline">Edit</button>}
+                    </div>
+                  </article>;
+                })}
               </div>
               {!isLeadsLoading && leads.length === 0 && <p className="rounded-xl bg-white p-8 text-center text-slate-500">No leads found.</p>}
               <PaginationBar currentPage={page} pageSize={pageSize} totalCount={totalCount} onPageChange={setPage} onPageSizeChange={newLimit => { setPageSize(newLimit); setPage(1); }}/>

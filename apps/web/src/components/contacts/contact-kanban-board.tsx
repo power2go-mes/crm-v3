@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { ContactWithRelations } from '@/types/contacts';
+import { CONTACT_SOURCES, type ContactWithRelations } from '@/types/contacts';
 import Link from 'next/link';
 import {
   Users,
@@ -18,35 +18,18 @@ import {
 interface ContactKanbanBoardProps {
   contacts: ContactWithRelations[];
   isLoading?: boolean;
+  showSummary?: boolean;
   onContactClick?: (contact: ContactWithRelations) => void;
 }
 
-// Canonical contact stages/categories for Kanban grouping
+// Contact source is a stored classification; job titles are not inferred roles.
 const CONTACT_COLUMNS = [
-  { id: 'primary', name: 'Primary Contacts', color: '#10b981', badge: 'bg-[#eef2ff] text-[#4361ee] border-indigo-100' },
-  { id: 'direct', name: 'Direct / Decision Makers', color: '#6366f1', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  { id: 'associated', name: 'Account Associated', color: '#0ea5e9', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
-  { id: 'general', name: 'General Inquiries', color: '#f59e0b', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { id: 'unassigned', name: 'Unassigned Contacts', color: '#94a3b8', badge: 'bg-slate-50 text-slate-700 border-slate-200' },
-] as const;
+  ...CONTACT_SOURCES.map((source) => ({ id: source.value, name: source.label, color: '#4361ee' })),
+  { id: 'unclassified', name: 'Unclassified', color: '#94a3b8' },
+];
 
 function categorizeContact(c: ContactWithRelations): string {
-  if (c.is_primary) return 'primary';
-  const title = (c.title || '').toLowerCase();
-  if (
-    title.includes('director') ||
-    title.includes('vp') ||
-    title.includes('chief') ||
-    title.includes('head') ||
-    title.includes('manager') ||
-    title.includes('owner') ||
-    title.includes('founder')
-  ) {
-    return 'direct';
-  }
-  if (c.account?.name) return 'associated';
-  if (c.contact_owner) return 'general';
-  return 'unassigned';
+  return CONTACT_SOURCES.some((source) => source.value === c.contact_source) ? c.contact_source! : 'unclassified';
 }
 
 function getAvatarProps(name: string) {
@@ -66,6 +49,7 @@ function getAvatarProps(name: string) {
 export function ContactKanbanBoard({
   contacts,
   isLoading = false,
+  showSummary = true,
   onContactClick,
 }: ContactKanbanBoardProps) {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -88,9 +72,9 @@ export function ContactKanbanBoard({
   }
 
   return (
-    <div className="w-full flex flex-col gap-4">
+    <section aria-label="Contacts Kanban" className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
       {/* Board Summary Metric Strip with CRMHUB Pill & Hero Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
+      {showSummary && <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-slate-400">Total Contacts</p>
@@ -101,11 +85,11 @@ export function ContactKanbanBoard({
           </div>
         </div>
 
-        <div className="bg-gradient-to-tr from-[#3a5bf0] to-[#4361ee] rounded-3xl p-5 text-white shadow-xl shadow-indigo-500/25 flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-3xl bg-[#4361ee] p-5 text-white shadow-sm">
           <div>
             <p className="text-xs font-semibold text-indigo-100">Primary Contacts</p>
             <p className="text-2xl font-black text-white mt-1">
-              {grouped.primary?.length || 0}
+              {contacts.filter((contact) => contact.is_primary).length}
             </p>
           </div>
           <div className="h-10 w-10 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center">
@@ -115,9 +99,9 @@ export function ContactKanbanBoard({
 
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-400">Decision Makers</p>
+            <p className="text-xs font-semibold text-slate-400">Account Associated</p>
             <p className="text-2xl font-black text-slate-900 mt-1">
-              {grouped.direct?.length || 0}
+              {contacts.filter((contact) => Boolean(contact.account_id)).length}
             </p>
           </div>
           <div className="h-10 w-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
@@ -127,45 +111,45 @@ export function ContactKanbanBoard({
 
         <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-2xs flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-slate-400">Account Associated</p>
+            <p className="text-xs font-semibold text-slate-400">With Source</p>
             <p className="text-2xl font-black text-slate-900 mt-1">
-              {grouped.associated?.length || 0}
+              {contacts.filter((contact) => Boolean(contact.contact_source)).length}
             </p>
           </div>
           <div className="h-10 w-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
             <Building2 className="h-5 w-5" />
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Mobile Horizontal Snap Carousel / Desktop Multi-Column Grid */}
-      <div className="flex sm:grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5 min-h-[580px] overflow-x-auto pb-4 pt-1 snap-x snap-mandatory sm:snap-none -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div className="flex min-w-0 snap-x snap-proximity gap-3 overflow-x-auto pb-3">
         {CONTACT_COLUMNS.map((col) => {
           const colItems = grouped[col.id] || [];
 
           return (
             <div
               key={col.id}
-              className="flex flex-col bg-slate-50/80 border border-slate-200/80 rounded-2xl overflow-hidden shadow-2xs hover:shadow-xs transition-all duration-200 shrink-0 w-[85vw] sm:w-auto min-w-[280px] sm:min-w-0 snap-center"
+              className="flex min-h-96 min-w-[min(80vw,12rem)] flex-1 shrink-0 basis-48 snap-start flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-slate-50/80"
             >
               {/* Column Header */}
-              <div className="px-3.5 py-3 border-b border-slate-200/80 bg-white flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <header className="flex min-h-14 items-center gap-2 rounded-t-xl border-b border-slate-200 bg-white px-3.5 py-3.5">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <span
-                    className="w-2.5 h-2.5 rounded-full ring-2 ring-white shadow-2xs"
+                    className="size-2 shrink-0 rounded-full"
                     style={{ backgroundColor: col.color }}
                   />
-                  <h3 className="font-bold text-xs uppercase tracking-wider text-slate-800">
+                  <h3 className="min-w-0 truncate text-sm font-semibold text-stone-900" title={col.name}>
                     {col.name}
                   </h3>
                 </div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs tabular-nums text-stone-700">
                   {colItems.length}
                 </span>
-              </div>
+              </header>
 
               {/* Column Card Stream */}
-              <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5 min-h-[140px]">
+              <div className="max-h-[calc(100vh-16rem)] min-h-48 flex-1 space-y-2 overflow-y-auto p-2.5">
                 {colItems.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-10 px-4 text-center border-2 border-dashed border-slate-200/80 rounded-xl my-1 bg-white/40">
                     <Inbox className="h-6 w-6 text-slate-300 mb-1" />
@@ -188,10 +172,10 @@ export function ContactKanbanBoard({
                         onClick={() => onContactClick?.(c)}
                         onMouseEnter={() => setActiveCardId(c.id)}
                         onMouseLeave={() => setActiveCardId(null)}
-                        className={`group relative bg-white rounded-xl border p-3.5 shadow-2xs hover:shadow-md transition-all duration-150 cursor-pointer ${
+                        className={`group relative cursor-pointer rounded-xl border bg-white p-3.5 shadow-xs transition-colors duration-150 hover:bg-indigo-50/30 hover:shadow-sm ${
                           activeCardId === c.id
-                            ? 'border-indigo-300 ring-2 ring-[#4361ee]/10'
-                            : 'border-slate-200 hover:border-slate-300'
+                            ? 'border-[#4361ee] ring-2 ring-[#4361ee]/20'
+                            : 'border-slate-200 hover:border-indigo-300'
                         }`}
                       >
                         {/* Top: Name & Primary Badge */}
@@ -281,6 +265,6 @@ export function ContactKanbanBoard({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 }

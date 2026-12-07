@@ -175,13 +175,13 @@ export function LeadCreateModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 backdrop-blur-xs sm:p-6">
+      <div className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 sm:px-8 py-5 border-b border-slate-100 bg-[#f8faff]">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-[#f8faff] px-4 py-4 sm:px-8 sm:py-5">
           <div>
             <h2 className="text-base font-bold text-slate-900 tracking-tight">{duplicateDraft ? 'Duplicate Lead' : 'Create Lead'}</h2>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <label className="text-xs text-slate-400 font-medium flex items-center gap-1.5">
                 Layout:
                 <select
@@ -242,7 +242,7 @@ export function LeadCreateModal({
         )}
 
         {/* Form Body */}
-        <div className="p-6 max-h-[60vh] overflow-y-auto space-y-4 text-xs">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs sm:p-6">
           {Boolean(metadata.data?.layout?.length) && <label className="flex items-center gap-2">
             Field order
             <select className="rounded border px-2 py-1" value={configuredLayout ? 'configured' : 'default'}
@@ -569,7 +569,7 @@ export function LeadCreateModal({
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 bg-slate-50">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
           <div>
             {mode === 'wizard' && step > 1 && (
               <button
@@ -584,7 +584,7 @@ export function LeadCreateModal({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {mode === 'wizard' && step < 4 ? (
               <button
                 type="button"

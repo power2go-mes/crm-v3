@@ -128,7 +128,7 @@ export function ApplicationSidebar({
           type="button"
           onClick={onToggleCollapse}
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className={`w-full flex items-center py-2.5 transition rounded-xl ${
+          className={`crm-shell-control w-full flex items-center py-2.5 rounded-xl ${
             isCollapsed ? 'justify-center' : 'px-3.5 hover:bg-slate-50'
           }`}
         >

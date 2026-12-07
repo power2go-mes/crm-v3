@@ -201,18 +201,22 @@ export default function MyJobsPage() {
       <PermissionGate action="tasks.view" showAccessDenied>
         <div className="space-y-6">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
-            <div>
+          <div className="flex flex-col gap-4 rounded-[28px] border border-slate-200/80 bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#eef2ff] text-[#4361ee]"><Briefcase className="h-6 w-6" /></div>
+              <div>
+              <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#4361ee]">Personal workspace</p>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Jobs</h1>
               <p className="text-sm text-slate-500 mt-1">
                 Your personal work queue: tasks, assigned action items, and operational commitments
               </p>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setIsTaskModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#4361ee] hover:bg-[#3a5bf0] rounded-lg shadow-xs transition"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#4361ee] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:bg-[#3451df]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add Action Item
@@ -222,17 +226,17 @@ export default function MyJobsPage() {
 
           {/* Metrics summary */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
+            <div className="flex items-center gap-4 rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
               <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
                 <Clock className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Tasks</p>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{filter === 'all' ? 'All My Records' : filter === 'completed' ? 'Completed Tasks' : filter === 'overdue' ? 'Overdue Tasks' : 'Pending Tasks'}</p>
                 <p className="text-2xl font-bold text-slate-900 mt-0.5">{totalCount}</p>
               </div>
             </div>
 
-            <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
+            <div className="flex items-center gap-4 rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
               <div className="p-3 bg-[#eef2ff] text-[#4361ee] rounded-xl">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
@@ -242,7 +246,7 @@ export default function MyJobsPage() {
               </div>
             </div>
 
-            <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex items-center gap-3">
+            <div className="flex items-center gap-4 rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
               <div className="p-3 bg-[#eef2ff] text-[#4361ee] rounded-xl">
                 <Briefcase className="w-6 h-6" />
               </div>
@@ -254,7 +258,7 @@ export default function MyJobsPage() {
           </div>
 
           {/* Filter Bar & DataGrid */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-4">
+          <div className="space-y-5 rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center gap-2">
                 <button
@@ -318,6 +322,7 @@ export default function MyJobsPage() {
             <DataGrid
               data={jobs}
               columns={columns}
+              mobileLayout="cards"
               keyExtractor={(job) => job.id}
               isLoading={isLoading}
             />

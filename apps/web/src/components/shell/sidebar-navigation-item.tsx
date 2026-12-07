@@ -27,7 +27,7 @@ export function SidebarNavigationItem({
         onClick={onNavigate}
         title={isCollapsed ? item.label : undefined}
         aria-current={isActive ? 'page' : undefined}
-        className={`w-full flex items-center transition-all duration-150 rounded-lg text-xs font-semibold ${
+        className={`crm-nav-item w-full flex items-center transition-[background-color,color,box-shadow] duration-200 rounded-lg text-xs font-semibold ${
           isActive
             ? 'bg-[#4361ee] text-white shadow-xs font-bold'
             : 'text-slate-600 hover:bg-[#eef2ff] hover:text-emerald-900'

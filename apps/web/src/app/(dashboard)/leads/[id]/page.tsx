@@ -52,6 +52,7 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isConvertModalOpen, setIsConvertModalOpen] = useState(false);
+  const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
   // Status transition handler for pipeline bar
@@ -66,14 +67,13 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
   // Delete lead handler
   const handleDelete = async () => {
     if (!lead) return;
-    if (window.confirm('Move this Lead to Deleted Leads?')) {
-      setDeleteError('');
-      try {
-        await deleteMutation.mutateAsync(lead.id);
-        router.push('/leads');
-      } catch (error) {
-        setDeleteError(leadDeleteError(error));
-      }
+    setDeleteError('');
+    try {
+      await deleteMutation.mutateAsync(lead.id);
+      setIsDeleteConfirmationOpen(false);
+      router.push('/leads');
+    } catch (error) {
+      setDeleteError(leadDeleteError(error));
     }
   };
 
@@ -81,10 +81,10 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
     return (
       <PageContainer>
         <div className="space-y-4 animate-pulse">
-          <div className="h-6 bg-slate-800 rounded w-48" />
-          <div className="h-24 bg-slate-800/60 rounded-xl" />
-          <div className="h-16 bg-slate-800/40 rounded-xl" />
-          <div className="h-96 bg-slate-800/40 rounded-xl" />
+          <div className="h-6 bg-slate-200 rounded w-48" />
+          <div className="h-24 bg-slate-200 rounded-xl" />
+          <div className="h-16 bg-slate-100 rounded-xl" />
+          <div className="h-96 bg-slate-100 rounded-xl" />
         </div>
       </PageContainer>
     );
@@ -95,7 +95,7 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
       <PageContainer>
         <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl space-y-4">
           <AlertCircle className="h-10 w-10 text-red-400 mx-auto" />
-          <h2 className="text-lg font-bold text-white">Lead Not Found</h2>
+          <h2 className="text-lg font-bold text-slate-900">Lead Not Found</h2>
           <p className="text-sm text-slate-400">
             The requested lead does not exist or you do not have permission to access it.
           </p>
@@ -114,7 +114,7 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
   const leadName = `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Untitled Lead';
 
   return (
-    <PageContainer maxWidth="full" className="min-h-full bg-[#f7f9fc]">
+    <PageContainer maxWidth="full" className="min-h-full bg-background">
       {deleteError && <p role="alert" className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{deleteError}</p>}
       {/* Back button & Breadcrumbs */}
       <div className="flex items-center justify-between mb-4 text-sm">
@@ -127,11 +127,11 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
       </div>
 
       {/* Main Record Header Card */}
-      <div className="bg-white rounded-xl p-5 shadow-sm mb-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-slate-900">{lead.title || leadName}</h1>
+      <div className="relative mb-4 rounded-2xl border border-slate-200/80 bg-linear-to-br from-indigo-50/75 via-white to-white p-4 shadow-xs sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="min-w-0 flex-1 break-words text-xl font-semibold tracking-tight text-stone-950 sm:text-2xl">{lead.title || leadName}</h1>
           {/* Action Buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {([
               ['Previous', navigation.previous, ChevronLeft],
               ['Next', navigation.next, ChevronRight],
@@ -172,7 +172,7 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
             <PermissionGate action="leads.delete">
               <button
                 type="button"
-                onClick={handleDelete}
+                onClick={() => { setDeleteError(''); setIsDeleteConfirmationOpen(true); }}
                 className="inline-flex items-center gap-2 rounded px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
                 title="Delete Lead"
               >
@@ -183,14 +183,18 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
               </details>}
           </div>
         </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-x-8 gap-y-3 mt-6 text-base text-slate-800">
-              <div>First Name <span className="ml-5">: {lead.first_name || '—'}</span></div>
-              <div>Last Name <span className="ml-5">: {lead.last_name || '—'}</span></div>
-              <div>Email <span className="ml-5">: {lead.email || '—'}</span></div>
-              <div>Lead Source <span className="ml-5">: {lead.lead_source || '—'}</span></div>
-              <div>Industry <span className="ml-5">: {lead.industry || '—'}</span></div>
-              <div>Lead Owner <span className="ml-5">: {lead.lead_owner ? `${lead.lead_owner.first_name} ${lead.lead_owner.last_name}` : '—'}</span></div>
+        <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 rounded-xl border border-slate-200/80 bg-white/85 p-4 lg:grid-cols-3 xl:grid-cols-6">
+          {([
+            ['First Name', lead.first_name], ['Last Name', lead.last_name], ['Email', lead.email],
+            ['Lead Source', lead.lead_source], ['Industry', lead.industry],
+            ['Lead Owner', lead.lead_owner ? [lead.lead_owner.first_name, lead.lead_owner.last_name].filter(Boolean).join(' ') : null],
+          ] as const).map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-xs font-medium text-stone-600">{label}</dt>
+              <dd className="mt-1 break-words text-sm font-medium text-stone-900">{value || '—'}</dd>
             </div>
+          ))}
+        </dl>
       </div>
       <div className="mb-5">
         <LeadPipelineBar
@@ -227,6 +231,19 @@ export default function LeadDetailPage({ params }: LeadDetailPageProps) {
             return await convertMutation.mutateAsync(payload);
           }}
         />
+      )}
+      {isDeleteConfirmationOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 p-4">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="lead-delete-title" aria-describedby="lead-delete-description" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h2 id="lead-delete-title" className="text-lg font-semibold text-slate-950">Move Lead to Deleted Leads?</h2>
+            <p id="lead-delete-description" className="mt-2 text-sm text-slate-600">You can restore this Lead from Deleted Leads.</p>
+            {deleteError && <p role="alert" className="mt-3 text-sm text-rose-700">{deleteError}</p>}
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" onClick={() => setIsDeleteConfirmationOpen(false)} disabled={deleteMutation.isPending} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+              <button type="button" onClick={() => void handleDelete()} disabled={deleteMutation.isPending} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50">{deleteMutation.isPending ? 'Moving…' : 'Move to Deleted Leads'}</button>
+            </div>
+          </div>
+        </div>
       )}
     </PageContainer>
   );

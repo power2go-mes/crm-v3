@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CANONICAL_LEAD_STAGES } from '@/types/leads';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 
@@ -52,22 +53,22 @@ export function LeadPipelineBar({
   const pendingStageObj = CANONICAL_LEAD_STAGES.find((s) => s.id === pendingStatus);
 
   return (
-    <div className="bg-white px-5 py-5 rounded-xl shadow-sm overflow-x-auto">
-      <div className="flex items-center min-w-[700px] gap-0">
+    <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+      <div className="overflow-x-auto"><div className="flex min-w-[42rem]">
         {CANONICAL_LEAD_STAGES.map((stage, idx) => {
           const isCurrent = stage.id === currentStatus?.toLowerCase() || (isConverted && stage.id === 'convert');
           const isCompleted = currentIdx > -1 && idx < currentIdx;
           const isConvertStage = stage.id === 'convert';
 
-          let stageStyle = 'bg-[#f0f0f0] text-slate-600 hover:bg-slate-200';
+          let stageStyle = 'bg-[#efefef] text-slate-700 enabled:hover:bg-slate-200';
           if (isCurrent) {
-            stageStyle = 'bg-[#d5e4fa] text-[#3777ee] font-medium';
-          } else if (isCompleted) {
-            stageStyle = 'bg-[#def5df] text-[#22c55e] font-medium hover:bg-[#eef2ff]';
-          } else if (stage.id === 'lost') {
-            stageStyle = 'bg-[#f0f0f0] text-slate-600 hover:bg-red-50';
+            stageStyle = 'bg-[#d5e4fa] font-semibold text-[#245cbb]';
           } else if (isConvertStage) {
-            stageStyle = 'bg-[#b7bce8] text-[#727dce] hover:bg-[#eef2ff]';
+            stageStyle = 'bg-[#b7bce8] text-indigo-900 enabled:hover:bg-indigo-200';
+          } else if (isCompleted && stage.id !== 'lost') {
+            stageStyle = 'bg-[#def5df] text-green-800 enabled:hover:bg-green-100';
+          } else if (stage.id === 'lost') {
+            stageStyle += ' enabled:hover:bg-rose-50';
           }
 
           return (
@@ -76,15 +77,16 @@ export function LeadPipelineBar({
               type="button"
               disabled={!canUpdate || isConverted || isUpdating}
               onClick={() => handleStageClick(stage.id)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-3 px-3 text-base transition cursor-pointer disabled:cursor-not-allowed [clip-path:polygon(0_0,calc(100%_-_24px)_0,100%_50%,calc(100%_-_24px)_100%,0_100%,24px_50%)] first:[clip-path:polygon(0_0,calc(100%_-_24px)_0,100%_50%,calc(100%_-_24px)_100%,0_100%)] ${stageStyle}`}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={`flex h-12 min-w-0 flex-1 items-center justify-center px-6 text-sm transition-colors enabled:cursor-pointer focus-visible:bg-indigo-100 focus-visible:text-indigo-950 [clip-path:polygon(0_0,calc(100%_-_24px)_0,100%_50%,calc(100%_-_24px)_100%,0_100%,24px_50%)] first:[clip-path:polygon(0_0,calc(100%_-_24px)_0,100%_50%,calc(100%_-_24px)_100%,0_100%)] ${stageStyle}`}
             >
               <span>{stage.name}</span>
             </button>
           );
         })}
-      </div>
+      </div></div>
 
-      {/* Confirmation Dialog */}
+      {pendingStatus && createPortal(
       <ConfirmationDialog
         isOpen={Boolean(pendingStatus)}
         title="Confirm Stage Transition"
@@ -95,7 +97,7 @@ export function LeadPipelineBar({
         isLoading={isUpdating}
         onConfirm={handleConfirmStatus}
         onCancel={() => setPendingStatus(null)}
-      />
+      />, document.body)}
     </div>
   );
 }

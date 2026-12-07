@@ -11,7 +11,11 @@ export function PageContainer({
   className = '',
   maxWidth = '7xl',
 }: PageContainerProps) {
-  const maxClass = maxWidth === 'full' ? 'w-full' : `max-w-${maxWidth} mx-auto`;
+  const maxClasses = {
+    sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-xl',
+    '2xl': 'max-w-2xl', '7xl': 'max-w-7xl', full: 'w-full',
+  } as const;
+  const maxClass = maxWidth === 'full' ? maxClasses.full : `${maxClasses[maxWidth]} mx-auto`;
 
   return (
     <div className={`w-full min-w-0 ${maxClass} px-4 sm:px-6 lg:px-8 py-6 space-y-6 page-transition ${className}`}>

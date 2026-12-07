@@ -267,26 +267,26 @@ export default function MeetingsPage() {
       <PermissionGate action="meetings.view" showAccessDenied>
         <div className="space-y-4">
           {/* Header & Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+              <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
                 <div className="p-2 bg-[#4361ee]/10 text-[#4361ee] rounded-xl border border-indigo-100/20">
                   <Calendar className="h-6 w-6" />
                 </div>
                 Meetings & Product Demonstrations
               </h1>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="mt-1 text-sm leading-6 text-slate-500">
                 Schedule and coordinate client presentations, technical architecture reviews, and follow-ups.
               </p>
             </div>
 
             {/* Status Pills */}
-            <div className="flex items-center bg-white border border-slate-200 rounded-lg p-1 text-xs">
+            <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setSelectedStatus('all')}
                 className={`px-3 py-1.5 rounded-md font-medium transition ${
-                  selectedStatus === 'all' ? 'bg-[#4361ee] text-white' : 'text-slate-400 hover:text-slate-200'
+                  selectedStatus === 'all' ? 'bg-[#4361ee] text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 All
@@ -295,7 +295,7 @@ export default function MeetingsPage() {
                 type="button"
                 onClick={() => setSelectedStatus('not_started')}
                 className={`px-3 py-1.5 rounded-md font-medium transition ${
-                  selectedStatus === 'not_started' ? 'bg-[#4361ee] text-white' : 'text-slate-400 hover:text-slate-200'
+                  selectedStatus === 'not_started' ? 'bg-[#4361ee] text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 Scheduled
@@ -304,7 +304,7 @@ export default function MeetingsPage() {
                 type="button"
                 onClick={() => setSelectedStatus('completed')}
                 className={`px-3 py-1.5 rounded-md font-medium transition ${
-                  selectedStatus === 'completed' ? 'bg-[#4361ee] text-white' : 'text-slate-400 hover:text-slate-200'
+                  selectedStatus === 'completed' ? 'bg-[#4361ee] text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 Completed
@@ -333,6 +333,7 @@ export default function MeetingsPage() {
           />
 
           <DataGrid
+            mobileLayout="cards"
             columns={columns}
             data={meetings}
             keyExtractor={(m) => m.id}

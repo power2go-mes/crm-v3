@@ -270,26 +270,26 @@ export default function CallsPage() {
       <PermissionGate action="calls.view" showAccessDenied>
         <div className="space-y-4">
           {/* Header & Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-slate-200 bg-white p-6 shadow-sm">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+              <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-slate-900">
                 <div className="p-2 bg-[#4361ee]/10 text-[#4361ee] rounded-xl border border-indigo-100/20">
                   <PhoneCall className="h-6 w-6" />
                 </div>
                 Calls & Customer Communications
               </h1>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="mt-1 text-sm leading-6 text-slate-500">
                 Log and monitor outbound sales calls, inbound customer inquiries, and conversation outcomes.
               </p>
             </div>
 
             {/* Direction Filter Pills */}
-            <div className="flex items-center bg-white border border-slate-200 rounded-lg p-1 text-xs">
+            <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setSelectedType('all')}
                 className={`px-3 py-1.5 rounded-md font-medium transition ${
-                  selectedType === 'all' ? 'bg-[#4361ee] text-white' : 'text-slate-400 hover:text-slate-200'
+                  selectedType === 'all' ? 'bg-[#4361ee] text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 All Calls
@@ -298,7 +298,7 @@ export default function CallsPage() {
                 type="button"
                 onClick={() => setSelectedType('outbound')}
                 className={`px-3 py-1.5 rounded-md font-medium transition ${
-                  selectedType === 'outbound' ? 'bg-[#4361ee] text-white' : 'text-slate-400 hover:text-slate-200'
+                  selectedType === 'outbound' ? 'bg-[#4361ee] text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 Outbound
@@ -307,7 +307,7 @@ export default function CallsPage() {
                 type="button"
                 onClick={() => setSelectedType('inbound')}
                 className={`px-3 py-1.5 rounded-md font-medium transition ${
-                  selectedType === 'inbound' ? 'bg-[#4361ee] text-white' : 'text-slate-400 hover:text-slate-200'
+                  selectedType === 'inbound' ? 'bg-[#4361ee] text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 Inbound
@@ -336,6 +336,7 @@ export default function CallsPage() {
           />
 
           <DataGrid
+            mobileLayout="cards"
             columns={columns}
             data={calls}
             keyExtractor={(c) => c.id}

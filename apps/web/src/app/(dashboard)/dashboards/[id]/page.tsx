@@ -33,9 +33,17 @@ export default function SavedDashboardDetailPage(){
  const components=useQuery({queryKey:[...key,'components'],enabled:!!dashboard.data,queryFn:async()=>{const r=await client.from('saved_dashboard_components').select('*').eq('dashboard_id',id).order('sequence').order('created_at');if(r.error)throw r.error;return r.data;}});
  const metrics=useQuery({queryKey:[...key,'metrics'],enabled:!!dashboard.data,queryFn:async()=>{const r=await client.rpc('dashboard_home_metrics',{});if(r.error)throw r.error;return metricsContract.parse(r.data);}});
  const [selected,setSelected]=useState('');const [name,setName]=useState('');const [editing,setEditing]=useState<Component|null>(null);const [error,setError]=useState('');const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);
+ const [readyTableIds,setReadyTableIds]=useState<ReadonlySet<string>>(()=>new Set());
  const chartInstances=useRef(new Map<string,ECharts>());const tableLines=useRef(new Map<string,string[]>());
  const registerChart=useCallback((componentId:string,instance:ECharts|null)=>{if(instance)chartInstances.current.set(componentId,instance);else chartInstances.current.delete(componentId);},[]);
- const registerTable=useCallback((componentId:string,lines:string[]|null)=>{if(lines)tableLines.current.set(componentId,lines);else tableLines.current.delete(componentId);},[]);
+ const registerTable=useCallback((componentId:string,lines:string[]|null)=>{
+  if(lines)tableLines.current.set(componentId,lines);else tableLines.current.delete(componentId);
+  setReadyTableIds(previous=>{
+   if(previous.has(componentId)===Boolean(lines))return previous;
+   const next=new Set(previous);if(lines)next.add(componentId);else next.delete(componentId);return next;
+  });
+ },[]);
+ const tablesReady=(components.data??[]).every(item=>item.component_type!=='table_data'||!choices.some(choice=>choice.id===item.source_id&&hasPermission(choice.module+'.view'))||readyTableIds.has(item.id));
  const available=choices.filter(item=>hasPermission(item.module+'.view'));
  const save=useMutation({mutationFn:async()=>{const choice=available.find(item=>item.id===selected);if(!choice)throw Error('Select an authorized component.');const trimmed=name.trim();if(!trimmed)throw Error('Component Name is required.');
   if(editing){const r=await client.from('saved_dashboard_components').update({name:trimmed,component_type:choice.type as ComponentType,source_id:choice.id}).eq('id',editing.id);if(r.error)throw r.error;}
@@ -50,8 +58,8 @@ export default function SavedDashboardDetailPage(){
  const kpis=(components.data??[]).filter(item=>item.component_type==='kpi').flatMap(item=>{const k=metrics.data?.kpis.find(candidate=>candidate.title===item.source_id);return k?[{title:item.name,value:k.value}]:[];});
  dashboardPdf(dashboard.data?.name??'Dashboard',kpis,widgets,chartInstances.current,tableLines.current).save('dashboard.pdf');
  }catch{setError('Dashboard PDF could not be generated.');}finally{setBusy(false);}}
- return <PageContainer maxWidth="full" className="bg-[#f7f9fc] min-h-full"><PermissionGate action="dashboard.view" showAccessDenied><div className="space-y-5">
-  <div className="flex flex-wrap justify-between gap-3"><div><Link href="/dashboards" className="text-sm text-[#4361ee]">← Dashboards</Link><h1 className="text-2xl font-bold">{dashboard.data?.name??'Dashboard'}</h1><p className="text-sm text-slate-500">{dashboard.data?.description}</p></div><button onClick={()=>void exportPdf()} disabled={busy||metrics.isFetching||components.isFetching} className="rounded border bg-white px-3 py-2 text-sm">Export PDF</button></div>
+ return <PageContainer maxWidth="full" className="min-h-full bg-background"><PermissionGate action="dashboard.view" showAccessDenied><div className="space-y-5">
+  <div className="flex flex-wrap justify-between gap-3"><div><Link href="/dashboards" className="text-sm text-[#4361ee]">← Dashboards</Link><h1 className="text-2xl font-bold">{dashboard.data?.name??'Dashboard'}</h1><p className="text-sm text-slate-500">{dashboard.data?.description}</p></div><button onClick={()=>void exportPdf()} disabled={busy||metrics.isFetching||components.isFetching||!metrics.data||!components.data||!tablesReady} className="rounded border bg-white px-3 py-2 text-sm disabled:opacity-50">{busy?'Preparing PDF…':!tablesReady?'Loading tables…':'Export PDF'}</button></div>
   {error&&<p role="alert" className="text-red-700">{error}</p>}{notice&&<p role="status" className="text-[#4361ee]">{notice}</p>}
   {dashboard.isError?<p role="alert">Dashboard unavailable or access denied.</p>:dashboard.isPending?<p role="status">Loading Dashboard...</p>:null}
   {hasPermission('dashboard.update')&&dashboard.data&&<form onSubmit={event=>{event.preventDefault();setError('');void save.mutateAsync().catch(()=>{});}} className="flex flex-wrap items-end gap-2 rounded-xl bg-white p-4 shadow-sm"><label className="text-sm">Component<select required value={selected} onChange={event=>{const choice=available.find(item=>item.id===event.target.value);setSelected(event.target.value);if(!editing)setName(choice?.title??'');}} className="mt-1 block rounded border p-2"><option value="">Select component</option>{available.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="text-sm">Component Name<input required maxLength={255} value={name} onChange={event=>setName(event.target.value)} className="mt-1 block rounded border p-2"/></label><button type="submit" disabled={save.isPending} className="rounded bg-[#4361ee] px-4 py-2 text-white">{editing?'Save Changes':'Add Component'}</button>{editing&&<button type="button" onClick={()=>{setEditing(null);setSelected('');setName('');}} className="rounded border px-4 py-2">Cancel</button>}</form>}
@@ -59,7 +67,7 @@ export default function SavedDashboardDetailPage(){
    const choice=choices.find(candidate=>candidate.id===item.source_id);if(!choice||!hasPermission(choice.module+'.view'))return null;
    const chart=metrics.data?.charts.find(candidate=>candidate.id===item.source_id);const kpi=metrics.data?.kpis.find(candidate=>candidate.title===item.source_id);
    return <section key={item.id} className={`rounded-xl bg-white p-5 shadow-sm ${item.component_type==='kpi'?'col-span-12 sm:col-span-6 lg:col-span-3':'col-span-12 lg:col-span-4 min-h-[400px]'}`}><div className="flex items-start justify-between gap-2"><h2 className="font-semibold">{item.name}</h2>{hasPermission('dashboard.update')&&<div className="flex gap-2 text-xs"><button onClick={()=>edit(item)}>Edit</button><button onClick={()=>{if(window.confirm('Remove this component?'))void remove.mutateAsync(item.id).catch(()=>{});}} className="rounded px-2 py-1 text-slate-700 hover:bg-slate-100">Remove</button></div>}</div>
-    {item.component_type==='kpi'?<p className="mt-3 text-2xl font-bold">{kpi?kpi.value.toLocaleString():'Unavailable'}</p>:item.component_type==='chart'?(chart?<DashboardChart chart={{...chart,id:item.id,title:item.name}} register={registerChart}/>:<p>Chart unavailable.</p>):<DashboardTable id={item.source_id} title={item.name} module={choice.module} dateFrom={null} dateTo={null} register={(_,lines)=>registerTable(item.id,lines)}/>}</section>;
+    {item.component_type==='kpi'?<p className="mt-3 text-2xl font-bold">{kpi?kpi.value.toLocaleString():'Unavailable'}</p>:item.component_type==='chart'?(chart?<DashboardChart chart={{...chart,id:item.id,title:item.name}} register={registerChart}/>:<p>Chart unavailable.</p>):<DashboardTable id={item.source_id} registerId={item.id} title={item.name} module={choice.module} dateFrom={null} dateTo={null} register={registerTable}/>}</section>;
   })}</div>}
  </div></PermissionGate></PageContainer>;
 }
