@@ -404,7 +404,7 @@ export default function ReportsPage() {
 
                       <DataGrid<Record<string, any>>
                         data={filteredRows}
-                        keyExtractor={(r) => r.id || String(r.name || r.title || r.subject || Math.random())}
+                        keyExtractor={(r) => String(r.id ?? JSON.stringify(r))}
                         columns={reportResult.columns.map((col) => ({
                           id: col.id,
                           header: col.header,

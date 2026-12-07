@@ -1,9 +1,4 @@
 import { getRolesAndPermissionsData } from '@/lib/permissions/actions';
-import {
-  CANONICAL_ROLES,
-  INITIAL_PERMISSIONS,
-  INITIAL_ROLE_PERMISSIONS,
-} from '@/lib/permissions/constants';
 import { RoleMatrixClient } from './role-matrix-client';
 
 export const dynamic = 'force-dynamic';
@@ -17,33 +12,20 @@ import { PageContainer } from '@/components/shell/page-container';
 import { PermissionGate } from '@/components/auth/permission-gate';
 
 export default async function RolesPage() {
-  let roles = CANONICAL_ROLES;
-  let permissions = INITIAL_PERMISSIONS;
-  let rolePermissions = INITIAL_ROLE_PERMISSIONS;
-
+  let data;
   try {
-    const data = await getRolesAndPermissionsData();
-    if (data.roles && data.roles.length > 0) {
-      roles = data.roles;
-    }
-    if (data.permissions && data.permissions.length > 0) {
-      permissions = data.permissions;
-    }
-    if (data.rolePermissions && data.rolePermissions.length > 0) {
-      rolePermissions = data.rolePermissions;
-    }
-  } catch (err) {
-    // If runtime DB connection is offline during initial static generation, use baseline constants
-    console.warn('Falling back to baseline permissions constants:', err);
+    data = await getRolesAndPermissionsData();
+  } catch {
+    return <PageContainer><div role="alert" className="rounded-2xl border border-rose-200 bg-white p-6 text-sm text-rose-700">Roles and permissions could not be loaded. Refresh when the connection is available.</div></PageContainer>;
   }
 
   return (
     <PageContainer>
       <PermissionGate action="roles.view" showAccessDenied>
         <RoleMatrixClient
-          initialRoles={roles}
-          initialPermissions={permissions}
-          initialRolePermissions={rolePermissions}
+          initialRoles={data.roles}
+          initialPermissions={data.permissions}
+          initialRolePermissions={data.rolePermissions}
         />
       </PermissionGate>
     </PageContainer>

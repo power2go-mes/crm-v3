@@ -52,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!currentUser) {
       identity.current = null;
+      queryClient.clear();
       setUser(null);
       setProfile(null);
       setRoles([]);
@@ -99,9 +100,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPermissions(effective);
     } catch {
       // Fail closed; do not retain another identity's permissions or expose DB details.
-      if (version === requestVersion.current && isIdentityChange) {
+      if (version === requestVersion.current) {
         identity.current = null;
         queryClient.clear();
+        setProfile(null);
+        setRoles([]);
+        setPermissions([]);
       }
     } finally {
       if (version === requestVersion.current) {

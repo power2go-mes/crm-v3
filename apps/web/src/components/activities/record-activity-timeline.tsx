@@ -290,7 +290,7 @@ export function RecordActivityTimeline({
                       ? 'e.g. Send revised contract draft'
                       : 'e.g. Executive solution walkthrough'
                 }
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-100"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-500 focus:outline-hidden focus:border-indigo-100"
               />
             </div>
 
@@ -418,7 +418,7 @@ export function RecordActivityTimeline({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Log key discussion points, outcomes, or next steps..."
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-indigo-100"
+                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-500 focus:outline-hidden focus:border-indigo-100"
               />
             </div>
           </div>

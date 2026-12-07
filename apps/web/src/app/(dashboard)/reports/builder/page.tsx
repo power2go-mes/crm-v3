@@ -680,7 +680,7 @@ function CustomReportBuilderContent() {
               <div className="overflow-x-auto">
                 <DataGrid<Record<string, any>>
                   data={execResult.rows}
-                  keyExtractor={(r: Record<string, any>) => String(r.id || r.name || Math.random())}
+                  keyExtractor={(r: Record<string, any>) => String(r.id ?? JSON.stringify(r))}
                   columns={selectedColumns.map((colKey) => {
                     const match = availableColumns.find((c) => c.key === colKey);
                     const label = match?.label || colKey;

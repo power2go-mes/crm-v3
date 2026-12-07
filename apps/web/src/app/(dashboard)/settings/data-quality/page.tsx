@@ -133,8 +133,11 @@ export default function DataQualityPage() {
 
   const handleScanNow = async () => {
     setIsScanning(true);
-    await Promise.all([refetchAccounts(), refetchContacts(), refetchLogs()]);
-    setTimeout(() => setIsScanning(false), 600);
+    try {
+      await Promise.all([refetchAccounts(), refetchContacts(), refetchLogs()]);
+    } finally {
+      setIsScanning(false);
+    }
   };
 
   return (
@@ -149,7 +152,7 @@ export default function DataQualityPage() {
 
       <PageHeader
         title="Data Quality & Deduplication"
-        subtitle="Detect record conflicts across accounts and contacts, execute atomic record merges, and audit data hygiene."
+        subtitle="Detect conflicts in the first 100 accessible accounts and contacts, execute atomic merges, and audit data hygiene."
         actions={
           <button
             onClick={handleScanNow}
