@@ -21,6 +21,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useNotifications } from '@/hooks/use-notifications';
+import { useAuth } from '@/components/providers/auth-provider';
 import type { CrmNotification, NotificationCategory } from '@/types/notifications';
 
 function formatTimeAgo(isoString: string): string {
@@ -69,10 +70,12 @@ function getCategoryIcon(category: NotificationCategory) {
 }
 
 export function NotificationCenter() {
+  const { user } = useAuth();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('unread');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [desktopPermission, setDesktopPermission] = useState<NotificationPermission | 'unsupported'>('unsupported');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -84,6 +87,39 @@ export function NotificationCenter() {
     isMarkingAllRead,
     deleteNotification,
   } = useNotifications(activeTab);
+
+  useEffect(() => {
+    setDesktopPermission('Notification' in window ? Notification.permission : 'unsupported');
+  }, []);
+
+  useEffect(() => {
+    if (!user || desktopPermission !== 'granted' || unreadCount < 1 || !('serviceWorker' in navigator)) return;
+    const key = `finlo_notification_last_${user.id}`;
+    const notify = async () => {
+      if (Notification.permission !== 'granted' || document.visibilityState !== 'visible') return;
+      let last = 0;
+      try { last = Number(localStorage.getItem(key) || 0); } catch { return; }
+      if (Date.now() - last < 3 * 60 * 60 * 1000) return;
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.showNotification('FINLONEXA CRM', {
+          body: `You have ${unreadCount} unread ${unreadCount === 1 ? 'notification' : 'notifications'}.`,
+          icon: '/icon-192.png',
+          tag: `finlo-unread-${user.id}`,
+        });
+        localStorage.setItem(key, String(Date.now()));
+      } catch { /* The in-app notification center remains available. */ }
+    };
+    void notify();
+    const interval = window.setInterval(() => void notify(), 15 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [user, desktopPermission, unreadCount]);
+
+  const enableDesktopNotifications = async () => {
+    if (!('Notification' in window)) return;
+    const permission = await Notification.requestPermission();
+    setDesktopPermission(permission);
+  };
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -162,6 +198,12 @@ export function NotificationCenter() {
               </button>
             </div>
           </div>
+
+          {desktopPermission === 'default' && (
+            <button type="button" onClick={() => void enableDesktopNotifications()} className="w-full border-b border-slate-100 px-4 py-2 text-left text-xs font-semibold text-[#4361ee] hover:bg-indigo-50">
+              Enable desktop notifications
+            </button>
+          )}
 
           {/* Filter Tabs */}
           <div className="flex border-b border-slate-100 px-3 bg-white text-xs font-medium text-slate-600">

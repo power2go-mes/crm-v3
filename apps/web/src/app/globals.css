@@ -138,6 +138,24 @@ main [class~="fixed"][class~="inset-0"] {
   box-shadow: 0 4px 14px rgb(67 97 238 / 10%);
 }
 
+/* Shared, restrained interaction motion for CRM controls and surfaces. */
+.page-transition button,
+.page-transition a,
+.crm-nav-item {
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease,
+    box-shadow 180ms ease, transform 180ms ease;
+}
+
+@media (hover: hover) {
+  .page-transition button:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+
+  .page-transition [class~="shadow-sm"]:hover {
+    box-shadow: 0 10px 28px rgb(24 39 75 / 8%);
+  }
+}
+
 @supports (animation-timeline: view()) {
   .page-transition [data-scroll-reveal] {
     animation: scroll-reveal linear both;
@@ -201,5 +219,11 @@ main [class~="fixed"][class~="inset-0"] {
   .crm-route-progress {
     animation: none !important;
     transform: none !important;
+  }
+
+  .page-transition button,
+  .page-transition a,
+  .crm-nav-item {
+    transition: none !important;
   }
 }

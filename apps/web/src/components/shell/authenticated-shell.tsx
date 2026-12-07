@@ -18,6 +18,12 @@ export function AuthenticatedShell({ children }: AuthenticatedShellProps) {
 
   // Restore persistent collapse preference from localStorage
   useEffect(() => {
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
     try {
       const stored = localStorage.getItem(SIDEBAR_COLLAPSE_STORAGE_KEY);
       if (stored !== null) {
