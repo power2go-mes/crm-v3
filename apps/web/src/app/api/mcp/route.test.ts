@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { authenticateMcpRequest } from '@finlonexa/mcp-server/auth';
 
 const mocks = vi.hoisted(() => ({
   handler: vi.fn().mockResolvedValue({ sensitive: true }),
@@ -31,6 +32,15 @@ function request(method: string, params?: Record<string, unknown>) {
 }
 
 describe('web MCP permission boundary', () => {
+  it('advertises OAuth discovery without exposing tools to an unauthenticated client', async () => {
+    vi.mocked(authenticateMcpRequest).mockRejectedValueOnce(new Error('Authentication required'));
+    const response = await POST(request('tools/list'));
+    const payload = await response.json();
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toContain('resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource"');
+    expect(payload.result).toBeUndefined();
+  });
+
   it('omits unauthorized tools from discovery', async () => {
     const response = await POST(request('tools/list'));
     const payload = await response.json();

@@ -32,7 +32,8 @@ export default function LoginPage() {
       }
 
       if (data.session) {
-        window.location.href = '/';
+        const next = new URLSearchParams(window.location.search).get('next');
+        window.location.href = next?.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/';
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'An unexpected error occurred.');

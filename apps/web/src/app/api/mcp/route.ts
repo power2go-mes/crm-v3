@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
       {
         status: 401,
         headers: {
-          'WWW-Authenticate': 'Bearer realm="finlonexa-crm-mcp"',
+          'WWW-Authenticate': `Bearer realm="finlonexa-crm-mcp", resource_metadata="${new URL('/.well-known/oauth-protected-resource', req.url)}"`,
           'Content-Type': 'application/json',
         },
       }

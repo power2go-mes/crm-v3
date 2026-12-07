@@ -107,7 +107,11 @@ Response:
 
 ### ChatGPT (Developer Preview)
 - **Transport:** Streamable HTTP
-- **Status:** CONFIGURATION DOCUMENTED (requires public HTTPS reverse proxy with valid TLS certificate).
+- **Status:** BLOCKED until the hosted Supabase OAuth 2.1 server is enabled and its consent path is configured. Do not select **No authentication** or paste a CRM bearer token into ChatGPT's OAuth client ID field.
+- **Server URL:** Use the deployed CRM's public HTTPS origin followed by `/api/mcp` (never `localhost`).
+- **Authentication:** OAuth. The CRM serves a consent page at `/oauth/consent`; Supabase Auth must be configured to redirect there and to support dynamic client registration, or a ChatGPT OAuth client must be registered and its public client ID entered in ChatGPT's Advanced OAuth settings.
+- **Hosted setup:** In the Supabase project dashboard, enable **Authentication → OAuth Server**, set Authorization Path to `/oauth/consent`, and configure the Auth Site URL to the deployed CRM origin. Require explicit user consent. Confirm `/.well-known/oauth-authorization-server/auth/v1` returns metadata before testing ChatGPT.
+- **Acceptance:** From ChatGPT web, add a custom MCP server, select OAuth, sign in as a CRM user, approve consent, then verify `crm_whoami`, permission-filtered tool discovery, a scoped read, and a denied write. A 200 response from the MCP health route alone is insufficient.
 
 ---
 

@@ -5,7 +5,7 @@ import { getClientEnv } from '../env';
 
 export async function updateSession(request: NextRequest) {
   const url = request.nextUrl.clone();
-  const isAuthRoute = url.pathname.startsWith('/login') || url.pathname.startsWith('/auth');
+  const isAuthRoute = url.pathname.startsWith('/login') || url.pathname.startsWith('/auth') || url.pathname === '/oauth/consent';
   const isApiRoute = url.pathname.startsWith('/api') || url.pathname.startsWith('/.well-known');
 
   // Skip supabase getUser call for API routes (they authenticate independently)
@@ -78,6 +78,11 @@ export async function updateSession(request: NextRequest) {
 
   // If user is already authenticated and visits /login, redirect to dashboard
   if (user && isAuthRoute && !url.pathname.startsWith('/auth/callback')) {
+    if (url.pathname === '/oauth/consent') return supabaseResponse;
+    const next = url.searchParams.get('next');
+    if (url.pathname === '/login' && next?.startsWith('/') && !next.startsWith('//') && !next.includes('\\')) {
+      return NextResponse.redirect(new URL(next, request.url));
+    }
     url.pathname = '/';
     return NextResponse.redirect(url);
   }

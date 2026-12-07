@@ -11,12 +11,9 @@ import {
   Check,
   ShieldCheck,
   Bot,
-  ExternalLink,
   Code2,
-  Terminal,
   AlertCircle,
   Clock,
-  Sparkles,
 } from 'lucide-react';
 
 export default function McpSettingsPage() {
@@ -26,6 +23,7 @@ export default function McpSettingsPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
   const [copiedConfig, setCopiedConfig] = useState(false);
+  const [copiedGuide, setCopiedGuide] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [connectionCheck, setConnectionCheck] = useState<string | null>(null);
@@ -52,14 +50,22 @@ export default function McpSettingsPage() {
     }
   };
 
-  const copyToClipboard = async (text: string, type: 'token' | 'config') => {
-    await navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string, type: 'token' | 'config' | 'guide') => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setError('Clipboard access failed. Allow clipboard access and try again.');
+      return;
+    }
     if (type === 'token') {
       setCopiedToken(true);
       setTimeout(() => setCopiedToken(false), 2000);
-    } else {
+    } else if (type === 'config') {
       setCopiedConfig(true);
       setTimeout(() => setCopiedConfig(false), 2000);
+    } else {
+      setCopiedGuide(true);
+      setTimeout(() => setCopiedGuide(false), 2000);
     }
   };
 
@@ -84,6 +90,8 @@ export default function McpSettingsPage() {
   );
 
   const displayConfig = clientJsonConfig.replace(token || '<YOUR_MCP_TOKEN>', '<YOUR_MCP_TOKEN>');
+
+  const codexGuide = `FINLONEXA CRM MCP setup for Codex (Windows PowerShell)\n\n1. In Codex's terminal, add the server:\n   codex mcp add finlonexa-crm --url ${mcpServerUrl} --bearer-token-env-var FINLONEXA_MCP_TOKEN\n2. Copy your short-lived token separately from the CRM MCP settings page. Set FINLONEXA_MCP_TOKEN in the environment that launches Codex. Do not paste the token into a chat prompt or commit it to a file.\n3. Restart Codex and run: codex mcp list\n4. Ask Codex to call crm_whoami, then crm_get_my_permissions. Read and write tools follow your CRM permissions.\n\nThe token expires at ${expiresAt ? new Date(expiresAt).toLocaleString() : 'the time shown in CRM settings'}. Generate a new token and update the environment when it expires.`;
 
   const handleTestConnection = async () => {
     if (!token) return;
@@ -147,7 +155,7 @@ export default function McpSettingsPage() {
     <PageContainer>
       <PageHeader
         title="AI & MCP Agent Access"
-        subtitle="Generate and rotate scoped Model Context Protocol (MCP) tokens for AI agents (Antigravity, Cursor, Claude, Codex)."
+        subtitle="Connect compatible AI clients to CRM with your own short-lived, permission-scoped access."
       />
 
       <div className="space-y-6">
@@ -171,7 +179,7 @@ export default function McpSettingsPage() {
             className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[#4361ee] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#3451df] disabled:opacity-50"
           >
             <RotateCw className={`h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`} />
-            <span>{token ? 'Rotate MCP Token' : 'Generate MCP Token'}</span>
+              <span>{token ? 'Generate New Token' : 'Generate MCP Token'}</span>
           </button>
         </div>
 
@@ -253,7 +261,7 @@ export default function McpSettingsPage() {
                   disabled={isGenerating}
                   className="text-xs text-slate-600 hover:text-[#4361ee] font-semibold underline underline-offset-2 transition"
                 >
-                  Rotate this token now
+                  Generate another token
                 </button>
                 <button type="button" onClick={handleTestConnection} disabled={isTesting} className="rounded-lg border border-indigo-200 px-3 py-1.5 font-semibold text-[#4361ee] hover:bg-indigo-50 disabled:opacity-50">
                   {isTesting ? 'Checking connection…' : 'Test MCP Connection'}
@@ -282,14 +290,15 @@ export default function McpSettingsPage() {
               <div>
                 <h3 className="text-sm font-bold text-slate-900">AI Client Configuration</h3>
                 <p className="text-xs text-slate-500">
-                  Copy this JSON snippet into your AI client configuration (<code className="bg-slate-100 px-1 py-0.5 rounded text-[11px]">mcp_config.json</code>).
+                  Copy for clients that accept a Streamable HTTP URL and custom Authorization header. This token expires and is visible in the copied configuration.
                 </p>
               </div>
             </div>
 
             <button
               type="button"
-              onClick={() => copyToClipboard(clientJsonConfig, 'config')}
+              onClick={() => token && copyToClipboard(clientJsonConfig, 'config')}
+              disabled={!token}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs shadow-2xs transition cursor-pointer"
             >
               {copiedConfig ? (
@@ -300,7 +309,7 @@ export default function McpSettingsPage() {
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" />
-                  <span>Copy Configuration</span>
+                  <span>Copy JSON with Token</span>
                 </>
               )}
             </button>
@@ -312,16 +321,17 @@ export default function McpSettingsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 text-xs">
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-              <span className="font-bold text-slate-800 block mb-0.5">Antigravity / Gemini</span>
-              <span className="text-slate-500">Paste in <code className="text-[10px] bg-white px-1 border rounded">mcp_config.json</code> under <code className="text-[10px] bg-white px-1 border rounded">mcpServers</code></span>
+              <span className="font-bold text-slate-800 block mb-0.5">Codex app / CLI</span>
+              <span className="text-slate-500 block mb-2">Copy the setup steps. Copy the token separately and set it in Codex&apos;s environment.</span>
+              <button type="button" onClick={() => copyToClipboard(codexGuide, 'guide')} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-[#4361ee] hover:bg-indigo-50">{copiedGuide ? 'Steps copied' : 'Copy Codex steps'}</button>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-              <span className="font-bold text-slate-800 block mb-0.5">Cursor</span>
-              <span className="text-slate-500">Add new server in Settings &gt; MCP with Type: <code className="text-[10px] bg-white px-1 border rounded">command / sse</code></span>
+              <span className="font-bold text-slate-800 block mb-0.5">Other desktop clients</span>
+              <span className="text-slate-500">Use the JSON above only if your client supports HTTP MCP and custom headers. Renew the token when it expires.</span>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-              <span className="font-bold text-slate-800 block mb-0.5">Claude Desktop</span>
-              <span className="text-slate-500">Add to <code className="text-[10px] bg-white px-1 border rounded">claude_desktop_config.json</code></span>
+              <span className="font-bold text-slate-800 block mb-0.5">ChatGPT web</span>
+              <span className="text-slate-500">Requires a public HTTPS MCP endpoint and a supported sign-in flow. A localhost URL or pasted bearer token alone cannot connect ChatGPT web.</span>
             </div>
           </div>
         </div>
