@@ -6,6 +6,8 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_update_lead: 'leads.update', crm_list_accounts: 'accounts.view',
     crm_list_contacts: 'contacts.view', crm_list_opportunities: 'opportunities.view',
     crm_create_opportunity: 'opportunities.create', crm_list_my_tasks: 'tasks.view',
+    crm_update_opportunity: 'opportunities.update', crm_list_users: 'users.view',
+    crm_create_account: 'accounts.create',
     crm_create_task: 'tasks.create', crm_get_dashboard_summary: 'dashboard.view',
     crm_admin_list_roles: 'roles.manage',
   };

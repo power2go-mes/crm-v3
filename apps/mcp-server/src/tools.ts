@@ -45,6 +45,13 @@ export function safeSearchTerm(value: unknown): string {
   return query;
 }
 
+function requiredUuid(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+    throw new Error(`${label} must be a UUID`);
+  }
+  return value;
+}
+
 export async function getDeniedLeadFields(ctx: AuthenticatedUserContext): Promise<Set<string>> {
   const { data: definitions, error } = await ctx.supabase
     .from('crm_field_definitions').select('id,key').eq('module', 'leads');
@@ -387,6 +394,44 @@ export const crmTools: ToolDefinition[] = [
 
   // 4. ACCOUNTS & CONTACTS
   {
+    name: 'crm_create_account',
+    description: 'Create a business account owned by the authenticated user. Requires accounts.create.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: { type: 'string', description: 'Account name' } },
+      required: ['name'],
+    },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'accounts.create');
+      if (Object.keys(args).some(key => key !== 'name')) throw new Error('Unsupported account field');
+      if (typeof args.name !== 'string' || !args.name.trim() || args.name.length > 200) throw new Error('name must be nonempty text under 200 characters');
+      const { data, error } = await ctx.supabase.from('accounts')
+        .insert({ name: args.name.trim(), account_owner_id: ctx.userId }).select('id').single();
+      if (error || !data) throw new Error('Account creation was denied or failed');
+      return { id: data.id, name: args.name.trim() };
+    },
+  },
+  {
+    name: 'crm_list_users',
+    description: 'Resolve visible CRM employee IDs to names and designations within the caller’s reporting hierarchy. Requires users.view.',
+    inputSchema: {
+      type: 'object',
+      properties: { limit: { type: 'number', minimum: 1, maximum: 100, description: 'Maximum users (default 50)' } },
+    },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'users.view');
+      const limit = boundedLimit(args.limit, 50, 100);
+      const { data: scopedUsers, error: scopeError } = await ctx.supabase.rpc('get_accessible_user_ids', { p_acting_user_id: ctx.userId });
+      if (scopeError || !Array.isArray(scopedUsers)) throw new Error('User hierarchy scope could not be verified');
+      const ids = [...new Set([ctx.userId, ...scopedUsers.map((row: { accessible_user_id: string }) => row.accessible_user_id)])];
+      const { data, error } = await ctx.supabase.from('user_profiles')
+        .select('id, first_name, last_name, designation, is_active')
+        .in('id', ids).eq('is_active', true).order('first_name').limit(limit);
+      if (error) throw new Error('Visible users could not be listed');
+      return (data || []).map(user => ({ id: user.id, fullName: `${user.first_name || ''} ${user.last_name || ''}`.trim(), designation: user.designation }));
+    },
+  },
+  {
     name: 'crm_list_accounts',
     description: 'List business accounts accessible under current user permissions.',
     inputSchema: {
@@ -543,6 +588,57 @@ export const crmTools: ToolDefinition[] = [
   },
 
   // 6. TASKS & ACTIVITIES
+  {
+    name: 'crm_update_opportunity',
+    description: 'Edit an accessible sales opportunity. Requires opportunities.update; ownership changes also require authorized hierarchy access.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        opportunityId: { type: 'string', description: 'Opportunity UUID' },
+        title: { type: 'string', description: 'Updated opportunity name' },
+        stage: { type: 'string', enum: ALLOWED_OPPORTUNITY_STAGES as any },
+        amount: { type: 'number', minimum: 0 },
+        closeDate: { type: 'string', format: 'date' },
+        assignedTo: { type: 'string', description: 'New owner UUID' },
+      },
+      required: ['opportunityId'],
+    },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'opportunities.update');
+      if (Object.keys(args).some(key => !['opportunityId', 'title', 'stage', 'amount', 'closeDate', 'assignedTo'].includes(key))) throw new Error('Unsupported opportunity field');
+      const id = requiredUuid(args.opportunityId, 'opportunityId');
+      const { data: existing, error: accessError } = await ctx.supabase.from('opportunities_readable').select('id').eq('id', id).single();
+      if (accessError || !existing) throw new Error('Opportunity not found or inaccessible');
+      const changes: Record<string, string | number> = {};
+      if (args.title !== undefined) {
+        if (typeof args.title !== 'string' || !args.title.trim() || args.title.length > 200) throw new Error('title must be nonempty text under 200 characters');
+        changes.name = args.title.trim();
+      }
+      if (args.stage !== undefined) {
+        if (typeof args.stage !== 'string' || !ALLOWED_OPPORTUNITY_STAGES.includes(args.stage as AllowedOpportunityStage)) throw new Error('Invalid opportunity stage');
+        changes.stage = args.stage;
+      }
+      if (args.amount !== undefined) {
+        if (typeof args.amount !== 'number' || !Number.isFinite(args.amount) || args.amount < 0) throw new Error('amount must be a nonnegative number');
+        changes.amount = args.amount;
+      }
+      if (args.closeDate !== undefined) {
+        if (typeof args.closeDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(args.closeDate) || Number.isNaN(Date.parse(`${args.closeDate}T00:00:00Z`))) throw new Error('closeDate must be a valid YYYY-MM-DD date');
+        changes.close_date = args.closeDate;
+      }
+      if (args.assignedTo !== undefined) {
+        const ownerId = requiredUuid(args.assignedTo, 'assignedTo');
+        await assertAccessibleAssignee(ctx, ownerId);
+        changes.owner_id = ownerId;
+      }
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data: updated, error: updateError } = await ctx.supabase.from('opportunities').update(changes).eq('id', id).select('id').single();
+      if (updateError || !updated) throw new Error('Opportunity update was denied or did not affect the accessible record');
+      const { data: readable, error: readError } = await ctx.supabase.from('opportunities_readable').select('*').eq('id', id).single();
+      if (readError || !readable) throw new Error('Opportunity changed, but the updated record could not be read');
+      return maskSensitiveFields(readable, ctx.primaryRole);
+    },
+  },
   {
     name: 'crm_list_my_tasks',
     description: 'List pending tasks and action items assigned to the authenticated user.',
