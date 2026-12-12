@@ -9,7 +9,9 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_update_opportunity: 'opportunities.update', crm_list_users: 'users.view',
     crm_create_account: 'accounts.create',
     crm_create_task: 'tasks.create', crm_get_dashboard_summary: 'dashboard.view',
-    crm_admin_list_roles: 'roles.manage',
+    // The CRM permission catalog uses roles.view; roles.manage is not a
+    // defined permission and would hide this tool from every authenticated user.
+    crm_admin_list_roles: 'roles.view',
   };
   if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
   if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
