@@ -729,6 +729,72 @@ export const crmTools: ToolDefinition[] = [
 
   // 7. DASHBOARD & REPORTING TOOLS
   {
+    name: 'crm_list_campaigns',
+    description: 'List campaigns visible under the authenticated user hierarchy.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'campaigns.view');
+      const { data, error } = await ctx.supabase.from('campaigns').select('*').order('created_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
+      if (error) throw new Error(`Campaigns could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_list_calls',
+    description: 'List authorized call activity records.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'calls.view');
+      const { data, error } = await ctx.supabase.from('activities').select('*').eq('activity_type', 'log_call').order('created_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
+      if (error) throw new Error(`Calls could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_list_meetings',
+    description: 'List authorized meeting and event activity records.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'meetings.view');
+      const { data, error } = await ctx.supabase.from('activities').select('*').in('activity_type', ['meeting', 'event']).order('start_time', { ascending: true }).limit(boundedLimit(args.limit, 50, 100));
+      if (error) throw new Error(`Meetings could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_list_products',
+    description: 'List products visible to the authenticated CRM user.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'products.view');
+      const { data, error } = await ctx.supabase.from('crm_products').select('*').order('created_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
+      if (error) throw new Error(`Products could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_list_quotes',
+    description: 'List quotations visible under the authenticated user permissions.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'quotes.view');
+      const { data, error } = await ctx.supabase.from('crm_quotes').select('*').order('created_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
+      if (error) throw new Error(`Quotes could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_list_reports',
+    description: 'List shared or personally owned custom report definitions visible to the authenticated user.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'reports.view');
+      const { data, error } = await ctx.supabase.from('crm_custom_reports').select('id,name,description,primary_module,selected_columns,filters,sort_field,sort_direction,group_by_field,aggregations,chart_type,is_shared,created_by_id,created_at,updated_at').order('updated_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
+      if (error) throw new Error(`Reports could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
     name: 'crm_get_sales_performance',
     description: 'Return the authorized sales-performance leaderboard for a bounded date period.',
     inputSchema: {

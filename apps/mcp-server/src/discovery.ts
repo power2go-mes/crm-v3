@@ -14,6 +14,12 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_admin_list_roles: 'roles.view',
     crm_get_sales_performance: 'sales_performance.view',
     crm_list_departments: 'departments.view',
+    crm_list_campaigns: 'campaigns.view',
+    crm_list_calls: 'calls.view',
+    crm_list_meetings: 'meetings.view',
+    crm_list_products: 'products.view',
+    crm_list_quotes: 'quotes.view',
+    crm_list_reports: 'reports.view',
   };
   if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
   if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
