@@ -331,7 +331,7 @@ export default function McpSettingsPage() {
             </div>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
               <span className="font-bold text-slate-800 block mb-0.5">ChatGPT web</span>
-              <span className="text-slate-500">Requires a public HTTPS MCP endpoint and a supported sign-in flow. A localhost URL or pasted bearer token alone cannot connect ChatGPT web.</span>
+              <span className="text-slate-500">Use the public HTTPS MCP URL and choose OAuth in ChatGPT. The bearer token above is for coding assistants and custom clients; it is not required for ChatGPT. If your CRM session expires, ChatGPT can request authorization again after OAuth is enabled.</span>
             </div>
           </div>
         </div>
