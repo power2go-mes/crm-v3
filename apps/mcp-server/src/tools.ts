@@ -727,6 +727,52 @@ export const crmTools: ToolDefinition[] = [
     },
   },
 
+  {
+    name: 'crm_update_account',
+    description: 'Update an accessible account using supplied editable fields.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, industry: { type: 'string' }, website: { type: 'string' }, contactNumber: { type: 'string' }, annualRevenue: { type: 'number' }, noOfEmployees: { type: 'number' }, billingAddress: { type: 'string' }, shippingAddress: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'accounts.update');
+      const id = requiredUuid(args.id, 'id');
+      const changes: Record<string, unknown> = {};
+      const fields: Record<string, string> = { name: 'name', industry: 'industry', website: 'website', contactNumber: 'contact_number', annualRevenue: 'annual_revenue', noOfEmployees: 'no_of_employees', billingAddress: 'billing_address', shippingAddress: 'shipping_address' };
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('accounts').update(changes).eq('id', id).select('*').single();
+      if (error || !data) throw new Error('Account update was denied or the account is inaccessible');
+      return maskSensitiveFields(data, ctx.primaryRole);
+    },
+  },
+  {
+    name: 'crm_create_contact',
+    description: 'Create a contact in an accessible account.',
+    inputSchema: { type: 'object', properties: { firstName: { type: 'string' }, lastName: { type: 'string' }, accountId: { type: 'string' }, email: { type: 'string' }, title: { type: 'string' }, contactNumber: { type: 'string' } }, required: ['firstName', 'lastName'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'contacts.create');
+      if (typeof args.firstName !== 'string' || !args.firstName.trim() || typeof args.lastName !== 'string' || !args.lastName.trim()) throw new Error('firstName and lastName are required');
+      const payload = { first_name: args.firstName.trim(), last_name: args.lastName.trim(), account_id: args.accountId ? requiredUuid(args.accountId, 'accountId') : null, email: args.email || null, title: args.title || null, contact_number: args.contactNumber || null, contact_owner_id: ctx.userId };
+      const { data, error } = await ctx.supabase.from('contacts').insert(payload).select('*').single();
+      if (error || !data) throw new Error(`Contact creation failed: ${error?.message || 'record was not created'}`);
+      return maskSensitiveFields(data, ctx.primaryRole);
+    },
+  },
+  {
+    name: 'crm_update_contact',
+    description: 'Update an accessible contact using supplied editable fields.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, firstName: { type: 'string' }, lastName: { type: 'string' }, accountId: { type: 'string' }, email: { type: 'string' }, title: { type: 'string' }, contactNumber: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'contacts.update');
+      const id = requiredUuid(args.id, 'id');
+      const changes: Record<string, unknown> = {};
+      const fields: Record<string, string> = { firstName: 'first_name', lastName: 'last_name', accountId: 'account_id', email: 'email', title: 'title', contactNumber: 'contact_number' };
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = input === 'accountId' ? requiredUuid(args[input], 'accountId') : args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('contacts').update(changes).eq('id', id).select('*').single();
+      if (error || !data) throw new Error('Contact update was denied or the contact is inaccessible');
+      return maskSensitiveFields(data, ctx.primaryRole);
+    },
+  },
+
   // 7. DASHBOARD & REPORTING TOOLS
   {
     name: 'crm_list_campaigns',
