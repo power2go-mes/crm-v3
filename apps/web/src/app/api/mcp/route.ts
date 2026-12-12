@@ -40,7 +40,7 @@ function isAuthenticationFailure(message: string): boolean {
 
 function authenticationChallenge(req: NextRequest): HeadersInit {
   return {
-    'WWW-Authenticate': `Bearer realm="finlonexa-crm-mcp", resource_metadata="${new URL('/.well-known/oauth-protected-resource', req.url)}", scope="crm:read crm:write"`,
+    'WWW-Authenticate': `Bearer realm="finlonexa-crm-mcp", resource_metadata="${new URL('/.well-known/oauth-protected-resource', req.url)}", scope="openid profile email offline_access"`,
     'Cache-Control': 'no-store',
   };
 }
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       {
         status: 401,
         headers: {
-          'WWW-Authenticate': `Bearer realm="finlonexa-crm-mcp", resource_metadata="${new URL('/.well-known/oauth-protected-resource', req.url)}", scope="crm:read crm:write"`,
+          'WWW-Authenticate': `Bearer realm="finlonexa-crm-mcp", resource_metadata="${new URL('/.well-known/oauth-protected-resource', req.url)}", scope="openid profile email offline_access"`,
           'Content-Type': 'application/json',
         },
       }

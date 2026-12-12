@@ -13,7 +13,10 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     resource: new URL('/api/mcp', req.url).toString(),
     authorization_servers: [`${supabaseUrl.replace(/\/$/, '')}/auth/v1`],
-    scopes_supported: ['crm:read', 'crm:write'],
+    // These are the scopes accepted by the Supabase OAuth authorization server.
+    // CRM permissions are resolved from the authenticated user's roles/RLS,
+    // not requested as OAuth scopes.
+    scopes_supported: ['openid', 'profile', 'email', 'offline_access'],
     bearer_methods_supported: ['header'],
   }, {
     headers: { 'Cache-Control': 'no-store' },

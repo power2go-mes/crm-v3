@@ -187,7 +187,7 @@ async function authenticateStreamableRequest(
   } catch (error) {
     res.setHeader(
       'WWW-Authenticate',
-      'Bearer realm="FINLONEXA CRM MCP", resource_metadata="/.well-known/oauth-protected-resource", scope="crm:read crm:write"'
+      'Bearer realm="FINLONEXA CRM MCP", resource_metadata="/.well-known/oauth-protected-resource", scope="openid profile email offline_access"'
     );
     res.status(401).json({
       error: error instanceof Error ? error.message : 'Authentication failed.',
@@ -255,7 +255,7 @@ app.get('/.well-known/oauth-protected-resource', (req: Request, res: Response) =
   res.json({
     resource: resourceUri,
     authorization_servers: [new URL('/auth/v1', supabaseUrl).toString().replace(/\/$/, '')],
-    scopes_supported: ['crm:read', 'crm:write'],
+    scopes_supported: ['openid', 'profile', 'email', 'offline_access'],
     bearer_methods_supported: ['header'],
   });
 });
