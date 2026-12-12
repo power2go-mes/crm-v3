@@ -54,8 +54,8 @@ export default function OAuthConsentPage() {
     setError(null);
     const supabase = createClient();
     const result = approve
-      ? await supabase.auth.oauth.approveAuthorization(authorizationId)
-      : await supabase.auth.oauth.denyAuthorization(authorizationId);
+      ? await supabase.auth.oauth.approveAuthorization(authorizationId, { skipBrowserRedirect: true })
+      : await supabase.auth.oauth.denyAuthorization(authorizationId, { skipBrowserRedirect: true });
     if (result.error || !result.data?.redirect_url) {
       setError('Could not complete the authorization request. Please try again.');
       setBusy(false);
