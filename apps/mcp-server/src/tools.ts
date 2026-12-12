@@ -729,6 +729,51 @@ export const crmTools: ToolDefinition[] = [
 
   // 7. DASHBOARD & REPORTING TOOLS
   {
+    name: 'crm_get_sales_performance',
+    description: 'Return the authorized sales-performance leaderboard for a bounded date period.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        periodStart: { type: 'string', description: 'Optional YYYY-MM-DD period start' },
+        periodEnd: { type: 'string', description: 'Optional YYYY-MM-DD period end' },
+        periodType: { type: 'string', enum: ['daily', 'weekly', 'monthly', 'quarterly'], description: 'Aggregation period type' },
+      },
+    },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'sales_performance.view');
+      const date = (value: unknown, name: string) => {
+        if (value === undefined) return null;
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+          throw new Error(`${name} must be a valid YYYY-MM-DD date`);
+        }
+        return value;
+      };
+      const periodStart = date(args.periodStart, 'periodStart');
+      const periodEnd = date(args.periodEnd, 'periodEnd');
+      const periodType = args.periodType === undefined ? 'monthly' : args.periodType;
+      if (!['daily', 'weekly', 'monthly', 'quarterly'].includes(periodType)) throw new Error('periodType is invalid');
+      const { data, error } = await ctx.supabase.rpc('get_sales_performance_leaderboard', {
+        p_period_start: periodStart,
+        p_period_end: periodEnd,
+        p_period_type: periodType,
+      });
+      if (error) throw new Error(`Sales performance is unavailable: ${error.message}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_list_departments',
+    description: 'List departments visible to the authenticated CRM user.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'departments.view');
+      const limit = boundedLimit(args.limit, 100, 100);
+      const { data, error } = await ctx.supabase.from('departments').select('id,department_name,description,created_at,updated_at,deleted_at').order('department_name').limit(limit);
+      if (error) throw new Error(`Departments could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
     name: 'crm_get_dashboard_summary',
     description: 'Get high-level CRM metrics scoped to user hierarchy and role via server-side aggregation.',
     inputSchema: {

@@ -12,6 +12,8 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     // The CRM permission catalog uses roles.view; roles.manage is not a
     // defined permission and would hide this tool from every authenticated user.
     crm_admin_list_roles: 'roles.view',
+    crm_get_sales_performance: 'sales_performance.view',
+    crm_list_departments: 'departments.view',
   };
   if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
   if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
