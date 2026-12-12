@@ -34,6 +34,17 @@ function jsonRpcError(id: string | number | null | undefined, code: number, mess
   };
 }
 
+function isAuthenticationFailure(message: string): boolean {
+  return /authentication|required|invalid or expired|expired authentication|jwt|token|session/i.test(message);
+}
+
+function authenticationChallenge(req: NextRequest): HeadersInit {
+  return {
+    'WWW-Authenticate': `Bearer realm="finlonexa-crm-mcp", resource_metadata="${new URL('/.well-known/oauth-protected-resource', req.url)}", scope="crm:read crm:write"`,
+    'Cache-Control': 'no-store',
+  };
+}
+
 /**
  * Handle incoming MCP requests over Streamable HTTP.
  * Complies with MCP specification 2025-03-26.
@@ -162,6 +173,19 @@ export async function POST(req: NextRequest) {
         );
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown tool error';
+        if (isAuthenticationFailure(errorMessage)) {
+          return NextResponse.json(
+            {
+              jsonrpc: '2.0',
+              id: id ?? null,
+              error: {
+                code: -32000,
+                message: 'CRM authorization expired or is no longer valid. Reconnect FinloCRM to continue.',
+              },
+            },
+            { status: 401, headers: authenticationChallenge(req) }
+          );
+        }
         const status = /^(access denied|permission denied|rate limit exceeded|tool ".+" not found)/i.test(
           errorMessage
         )
@@ -220,6 +244,7 @@ export async function POST(req: NextRequest) {
     headers: {
       'Content-Type': 'application/json',
       'Mcp-Protocol-Version': '2025-03-26',
+        'Cache-Control': 'no-store',
     },
   });
 }
