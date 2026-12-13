@@ -97,7 +97,7 @@ export function CampaignSplitView({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 truncate">
+                    <p className="text-sm font-semibold leading-snug text-slate-900 break-words">
                       {c.campaign_name}
                     </p>
                     <p className="text-xs text-slate-500 capitalize mt-0.5">

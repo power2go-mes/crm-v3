@@ -160,12 +160,12 @@ export function CampaignKanbanBoard({
               onDragOver={(event) => { if (!draggedId) return; event.preventDefault();event.dataTransfer.dropEffect='move';setDropStatus(status.id); }}
               onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropStatus(null); }}
               onDrop={(event) => { event.preventDefault();const id=event.dataTransfer.getData('text/plain');if(id===draggedId)void moveCampaign(id,status.id); }}
-              className={`flex min-h-96 min-w-[min(80vw,12rem)] flex-1 shrink-0 basis-48 snap-start flex-col overflow-hidden rounded-xl border bg-slate-50/80 transition-[border-color,box-shadow,background-color] duration-150 ${dropStatus===status.id?'border-[#4361ee] bg-indigo-50/50 shadow-[0_0_0_3px_rgba(67,97,238,.12)]':'border-stone-200/80'}`}
+              className={`flex min-h-96 min-w-[min(80vw,18rem)] flex-1 shrink-0 basis-72 snap-start flex-col overflow-hidden rounded-xl border bg-slate-50/80 transition-[border-color,box-shadow,background-color] duration-150 ${dropStatus===status.id?'border-[#4361ee] bg-indigo-50/50 shadow-[0_0_0_3px_rgba(67,97,238,.12)]':'border-stone-200/80'}`}
             >
               {/* Header */}
               <header className="flex min-h-14 items-center gap-2 rounded-t-xl border-b border-slate-200 bg-white px-3.5 py-3.5">
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: status.color }} />
-                <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900" title={status.name}>{status.name}</h3>
+                <h3 className="min-w-0 flex-1 text-sm font-semibold leading-tight text-stone-900" title={status.name}>{status.name}</h3>
                 {statusRevenue > 0 && <span className="shrink-0 text-[11px] font-semibold text-teal-800">${(statusRevenue / 1000).toFixed(0)}k</span>}
                 <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs tabular-nums text-stone-700">{statusCampaigns.length}</span>
               </header>
@@ -207,10 +207,10 @@ export function CampaignKanbanBoard({
                           <Link
                             href={`/campaigns/${camp.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-bold text-sm text-slate-900 group-hover:text-[#4361ee] transition line-clamp-1 flex items-center gap-1.5 flex-1 min-w-0"
+                            className="font-bold text-sm text-slate-900 group-hover:text-[#4361ee] transition line-clamp-2 leading-snug flex items-start gap-1.5 flex-1 min-w-0"
                             title={camp.campaign_name}
                           >
-                            <span className="truncate">{camp.campaign_name}</span>
+                            <span className="break-words">{camp.campaign_name}</span>
                             <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-[#4361ee]" />
                           </Link>
 

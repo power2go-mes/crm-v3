@@ -208,7 +208,7 @@ export function LeadKanbanBoard({
                               >
                                 {avatar}
                               </div>
-                              <span className="text-[11px] text-slate-600 font-semibold truncate">
+                              <span className="text-[11px] text-slate-600 font-semibold break-words text-right">
                                 {repName}
                               </span>
                             </div>

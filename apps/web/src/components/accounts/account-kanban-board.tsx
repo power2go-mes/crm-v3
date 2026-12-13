@@ -148,12 +148,12 @@ export function AccountKanbanBoard({
           return (
             <div
               key={tier.id}
-              className="flex min-h-96 min-w-[min(80vw,12rem)] flex-1 shrink-0 basis-48 snap-start flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-slate-50/80"
+              className="flex min-h-96 min-w-[min(80vw,18rem)] flex-1 shrink-0 basis-72 snap-start flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-slate-50/80"
             >
               {/* Header */}
               <header className="flex min-h-14 items-center gap-2 rounded-t-xl border-b border-slate-200 bg-white px-3.5 py-3.5">
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: tier.color }} />
-                <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900" title={tier.name}>{tier.name}</h3>
+                <h3 className="min-w-0 flex-1 text-sm font-semibold leading-tight text-stone-900" title={tier.name}>{tier.name}</h3>
                 {tierRevenue > 0 && <span className="shrink-0 text-[11px] font-semibold text-teal-800">${(tierRevenue / 1000).toFixed(0)}k</span>}
                 <span className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-xs tabular-nums text-stone-700">{tierAccounts.length}</span>
               </header>
@@ -196,10 +196,10 @@ export function AccountKanbanBoard({
                           <Link
                             href={`/accounts/${acc.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-bold text-sm text-slate-900 group-hover:text-[#4361ee] transition line-clamp-1 flex items-center gap-1.5 flex-1 min-w-0"
+                            className="font-bold text-sm text-slate-900 group-hover:text-[#4361ee] transition line-clamp-2 leading-snug flex items-start gap-1.5 flex-1 min-w-0"
                             title={acc.name}
                           >
-                            <span className="truncate">{acc.name}</span>
+                            <span className="break-words">{acc.name}</span>
                             <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-[#4361ee]" />
                           </Link>
 

@@ -130,7 +130,7 @@ export function ContactKanbanBoard({
           return (
             <div
               key={col.id}
-              className="flex min-h-96 min-w-[min(80vw,12rem)] flex-1 shrink-0 basis-48 snap-start flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-slate-50/80"
+              className="flex min-h-96 min-w-[min(80vw,18rem)] flex-1 shrink-0 basis-72 snap-start flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-slate-50/80"
             >
               {/* Column Header */}
               <header className="flex min-h-14 items-center gap-2 rounded-t-xl border-b border-slate-200 bg-white px-3.5 py-3.5">
@@ -139,7 +139,7 @@ export function ContactKanbanBoard({
                     className="size-2 shrink-0 rounded-full"
                     style={{ backgroundColor: col.color }}
                   />
-                  <h3 className="min-w-0 truncate text-sm font-semibold text-stone-900" title={col.name}>
+                  <h3 className="min-w-0 text-sm font-semibold leading-tight text-stone-900" title={col.name}>
                     {col.name}
                   </h3>
                 </div>
@@ -190,7 +190,7 @@ export function ContactKanbanBoard({
                               <Link
                                 href={`/contacts/${c.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className="block font-semibold text-xs text-slate-900 group-hover:text-[#4361ee] transition truncate"
+                                className="block font-semibold text-xs leading-snug text-slate-900 group-hover:text-[#4361ee] transition break-words"
                               >
                                 {fullName}
                               </Link>
