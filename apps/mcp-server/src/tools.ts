@@ -852,6 +852,34 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_create_campaign',
+    description: 'Create a campaign owned by the authenticated CRM user.',
+    inputSchema: { type: 'object', properties: { campaignName: { type: 'string' }, campaignType: { type: 'string' }, status: { type: 'string' }, startDate: { type: 'string' }, endDate: { type: 'string' }, description: { type: 'string' }, expectedRevenue: { type: 'number' }, budgetCost: { type: 'number' } }, required: ['campaignName', 'campaignType'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'campaigns.create');
+      if (typeof args.campaignName !== 'string' || !args.campaignName.trim()) throw new Error('campaignName is required');
+      const { data, error } = await ctx.supabase.from('campaigns').insert({ campaign_name: args.campaignName.trim(), campaign_type: args.campaignType, status: args.status || 'planned', start_date: args.startDate || null, end_date: args.endDate || null, description: args.description || null, expected_revenue: args.expectedRevenue ?? null, budget_cost: args.budgetCost ?? null, campaign_owner_id: ctx.userId }).select('*').single();
+      if (error || !data) throw new Error(`Campaign creation failed: ${error?.message || 'record was not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_update_campaign',
+    description: 'Update an accessible campaign.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, campaignName: { type: 'string' }, status: { type: 'string' }, description: { type: 'string' }, startDate: { type: 'string' }, endDate: { type: 'string' }, expectedRevenue: { type: 'number' }, budgetCost: { type: 'number' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'campaigns.update');
+      const id = requiredUuid(args.id, 'id');
+      const changes: Record<string, unknown> = {};
+      const fields: Record<string, string> = { campaignName: 'campaign_name', status: 'status', description: 'description', startDate: 'start_date', endDate: 'end_date', expectedRevenue: 'expected_revenue', budgetCost: 'budget_cost' };
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('campaigns').update(changes).eq('id', id).select('*').single();
+      if (error || !data) throw new Error('Campaign update was denied or the campaign is inaccessible');
+      return data;
+    },
+  },
+  {
     name: 'crm_list_calls',
     description: 'List authorized call activity records.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
@@ -863,6 +891,18 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_create_call',
+    description: 'Log a call activity assigned to the authenticated user.',
+    inputSchema: { type: 'object', properties: { subject: { type: 'string' }, description: { type: 'string' }, callType: { type: 'string', enum: ['inbound', 'outbound'] }, durationMinutes: { type: 'number' }, relatedToType: { type: 'string' }, relatedToId: { type: 'string' } }, required: ['subject'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'calls.create');
+      if (typeof args.subject !== 'string' || !args.subject.trim()) throw new Error('subject is required');
+      const { data, error } = await ctx.supabase.from('activities').insert({ activity_type: 'log_call', subject: args.subject.trim(), description: args.description || null, call_type: args.callType || null, call_duration_minutes: args.durationMinutes ?? null, related_to_type: args.relatedToType || null, related_to_id: args.relatedToId ? requiredUuid(args.relatedToId, 'relatedToId') : null, assigned_to_id: ctx.userId, created_by_id: ctx.userId, status: 'completed' }).select('*').single();
+      if (error || !data) throw new Error(`Call creation failed: ${error?.message || 'record was not created'}`);
+      return data;
+    },
+  },
+  {
     name: 'crm_list_meetings',
     description: 'List authorized meeting and event activity records.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
@@ -871,6 +911,18 @@ export const crmTools: ToolDefinition[] = [
       const { data, error } = await ctx.supabase.from('activities').select('*').in('activity_type', ['meeting', 'event']).order('start_time', { ascending: true }).limit(boundedLimit(args.limit, 50, 100));
       if (error) throw new Error(`Meetings could not be loaded: ${error.message}`);
       return data || [];
+    },
+  },
+  {
+    name: 'crm_create_meeting',
+    description: 'Create a meeting activity assigned to the authenticated user.',
+    inputSchema: { type: 'object', properties: { subject: { type: 'string' }, description: { type: 'string' }, startTime: { type: 'string' }, endTime: { type: 'string' }, location: { type: 'string' }, meetingUrl: { type: 'string' }, relatedToType: { type: 'string' }, relatedToId: { type: 'string' } }, required: ['subject'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'meetings.create');
+      if (typeof args.subject !== 'string' || !args.subject.trim()) throw new Error('subject is required');
+      const { data, error } = await ctx.supabase.from('activities').insert({ activity_type: 'meeting', subject: args.subject.trim(), description: args.description || null, start_time: args.startTime || null, end_time: args.endTime || null, location: args.location || null, meeting_url: args.meetingUrl || null, related_to_type: args.relatedToType || null, related_to_id: args.relatedToId ? requiredUuid(args.relatedToId, 'relatedToId') : null, assigned_to_id: ctx.userId, created_by_id: ctx.userId, status: 'not_started' }).select('*').single();
+      if (error || !data) throw new Error(`Meeting creation failed: ${error?.message || 'record was not created'}`);
+      return data;
     },
   },
   {
