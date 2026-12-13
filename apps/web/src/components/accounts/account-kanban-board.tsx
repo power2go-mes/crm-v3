@@ -199,12 +199,12 @@ export function AccountKanbanBoard({
                             className="font-bold text-sm text-slate-900 group-hover:text-[#4361ee] transition line-clamp-2 leading-snug flex items-start gap-1.5 flex-1 min-w-0"
                             title={acc.name}
                           >
-                            <span className="break-words">{acc.name}</span>
+                            <span className="line-clamp-2 break-words leading-snug">{acc.name}</span>
                             <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-[#4361ee]" />
                           </Link>
 
                           {acc.industry && (
-                            <span className="text-[9.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0 border border-slate-200/50">
+                            <span className="max-w-[48%] break-words text-right text-[9.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0 border border-slate-200/50">
                               {acc.industry}
                             </span>
                           )}
@@ -214,9 +214,9 @@ export function AccountKanbanBoard({
                         {(acc.website || acc.contact_number) && (
                           <div className="space-y-1 text-xs text-slate-500 bg-slate-50/60 p-2 rounded-lg border border-slate-100">
                             {acc.website && (
-                              <div className="flex items-center gap-1.5 truncate">
+                              <div className="flex min-w-0 items-start gap-1.5">
                                 <Globe className="h-3 w-3 text-slate-400 shrink-0" />
-                                <span className="truncate">{acc.website.replace(/^https?:\/\//, '')}</span>
+                                <span className="break-all">{acc.website.replace(/^https?:\/\//, '')}</span>
                               </div>
                             )}
                             {acc.contact_number && (
@@ -244,7 +244,7 @@ export function AccountKanbanBoard({
                               <div className={`h-5 w-5 rounded-full flex items-center justify-center text-[9px] font-bold border ${avatar.colorClass} shrink-0`}>
                                 {avatar.initials}
                               </div>
-                              <span className="text-[11px] text-slate-600 font-medium truncate">{ownerName}</span>
+                              <span className="text-[11px] text-slate-600 font-medium break-words text-right leading-tight">{ownerName}</span>
                             </div>
                           ) : (
                             <span className="text-[10px] text-slate-400 italic">Unassigned</span>
