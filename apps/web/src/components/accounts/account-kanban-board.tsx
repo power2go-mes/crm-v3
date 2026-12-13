@@ -192,19 +192,19 @@ export function AccountKanbanBoard({
                             : 'border-slate-200 hover:border-indigo-300'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-1.5">
+                        <div className="min-w-0 space-y-1.5">
                           <Link
                             href={`/accounts/${acc.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-bold text-sm text-slate-900 group-hover:text-[#4361ee] transition line-clamp-2 leading-snug flex items-start gap-1.5 flex-1 min-w-0"
+                            className="flex min-w-0 items-start gap-1.5 font-bold text-sm leading-snug text-slate-900 transition group-hover:text-[#4361ee]"
                             title={acc.name}
                           >
-                            <span className="line-clamp-2 break-words leading-snug">{acc.name}</span>
+                            <span className="line-clamp-3 break-words">{acc.name}</span>
                             <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-[#4361ee]" />
                           </Link>
 
                           {acc.industry && (
-                            <span className="max-w-[48%] break-words text-right text-[9.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0 border border-slate-200/50">
+                            <span className="inline-flex max-w-full break-words rounded bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-slate-600 border border-slate-200/50">
                               {acc.industry}
                             </span>
                           )}
