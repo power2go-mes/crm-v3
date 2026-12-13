@@ -9,6 +9,9 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_update_opportunity: 'opportunities.update', crm_list_users: 'users.view',
     crm_create_account: 'accounts.create',
     crm_create_task: 'tasks.create', crm_get_dashboard_summary: 'dashboard.view',
+    crm_update_task: 'tasks.update',
+    crm_create_department: 'departments.create', crm_update_department: 'departments.update',
+    crm_delete_department: 'departments.delete', crm_restore_department: 'departments.restore',
     // The CRM permission catalog uses roles.view; roles.manage is not a
     // defined permission and would hide this tool from every authenticated user.
     crm_admin_list_roles: 'roles.view',
@@ -24,6 +27,6 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
   };
   if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
   if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
-  if (name === 'crm_prepare_delete_record' || name === 'crm_execute_delete_record') return ['leads.delete', 'accounts.delete', 'contacts.delete', 'opportunities.delete'].some(p => ctx.permissions.includes(p));
+  if (name === 'crm_prepare_delete_record' || name === 'crm_execute_delete_record') return ['leads.delete', 'accounts.delete', 'contacts.delete', 'opportunities.delete', 'tasks.delete'].some(p => ctx.permissions.includes(p));
   return Boolean(permissions[name] && ctx.permissions.includes(permissions[name]));
 }

@@ -20,6 +20,7 @@ const deletableEntities: Record<string, { table: string; permission: string }> =
   opportunity: { table: 'opportunities', permission: 'opportunities.delete' },
   contact: { table: 'contacts', permission: 'contacts.delete' },
   account: { table: 'accounts', permission: 'accounts.delete' },
+  task: { table: 'activities', permission: 'tasks.delete' },
 };
 
 function getDeletableEntity(entityType: string) {
@@ -726,6 +727,71 @@ export const crmTools: ToolDefinition[] = [
       return data;
     },
   },
+  {
+    name: 'crm_update_task',
+    description: 'Update an assigned task within the authenticated user scope.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, status: { type: 'string', enum: ['not_started', 'in_progress', 'completed', 'cancelled'] }, priority: { type: 'string', enum: ['low', 'medium', 'high'] }, dueDate: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'tasks.update');
+      const id = requiredUuid(args.id, 'id');
+      const changes: Record<string, unknown> = {};
+      if (args.title !== undefined) { if (typeof args.title !== 'string' || !args.title.trim()) throw new Error('title must be non-empty'); changes.subject = args.title.trim(); }
+      if (args.status !== undefined) changes.status = args.status;
+      if (args.priority !== undefined) changes.priority = args.priority;
+      if (args.dueDate !== undefined) changes.due_date = args.dueDate;
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('activities').update(changes).eq('id', id).eq('activity_type', 'task').eq('assigned_to_id', ctx.userId).select('*').single();
+      if (error || !data) throw new Error('Task update was denied or the task is inaccessible');
+      return data;
+    },
+  },
+  {
+    name: 'crm_create_department',
+    description: 'Create a CRM department.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' } }, required: ['name'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'departments.create');
+      const { data, error } = await ctx.supabase.rpc('save_department', { p_id: null, p_name: args.name, p_description: args.description || null });
+      if (error) throw new Error(`Department creation failed: ${error.message}`);
+      return { id: data };
+    },
+  },
+  {
+    name: 'crm_update_department',
+    description: 'Update a CRM department.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' } }, required: ['id', 'name'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'departments.update');
+      const id = requiredUuid(args.id, 'id');
+      const { data, error } = await ctx.supabase.rpc('save_department', { p_id: id, p_name: args.name, p_description: args.description || null });
+      if (error) throw new Error(`Department update failed: ${error.message}`);
+      return { id: data };
+    },
+  },
+  {
+    name: 'crm_delete_department',
+    description: 'Move an unused CRM department to recovery.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'departments.delete');
+      const id = requiredUuid(args.id, 'id');
+      const { error } = await ctx.supabase.rpc('set_department_deleted', { p_id: id, p_deleted: true });
+      if (error) throw new Error(`Department deletion failed: ${error.message}`);
+      return { deleted: true, id };
+    },
+  },
+  {
+    name: 'crm_restore_department',
+    description: 'Restore a deleted CRM department.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'departments.restore');
+      const id = requiredUuid(args.id, 'id');
+      const { error } = await ctx.supabase.rpc('set_department_deleted', { p_id: id, p_deleted: false });
+      if (error) throw new Error(`Department restore failed: ${error.message}`);
+      return { restored: true, id };
+    },
+  },
 
   {
     name: 'crm_update_account',
@@ -933,7 +999,7 @@ export const crmTools: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account'], description: 'Type of record to delete' },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task'], description: 'Type of record to delete' },
         recordId: { type: 'string', description: 'UUID of the record to delete' },
       },
       required: ['entityType', 'recordId'],
@@ -972,7 +1038,7 @@ export const crmTools: ToolDefinition[] = [
       type: 'object',
       properties: {
         confirmationToken: { type: 'string', description: 'One-time confirmation token from crm_prepare_delete_record' },
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account'] },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task'] },
         recordId: { type: 'string', description: 'UUID of record' },
       },
       required: ['confirmationToken', 'entityType', 'recordId'],
@@ -991,7 +1057,9 @@ export const crmTools: ToolDefinition[] = [
         return { success: true, message: `Archived lead record ${args.recordId}.` };
       }
 
-      const { data, error } = await ctx.supabase.from(entity.table).delete().eq('id', args.recordId).select('id');
+      let deletion = ctx.supabase.from(entity.table).delete().eq('id', args.recordId);
+      if (args.entityType === 'task') deletion = deletion.eq('activity_type', 'task').eq('assigned_to_id', ctx.userId);
+      const { data, error } = await deletion.select('id');
       if (error) throw new Error(`Deletion failed: ${error.message}`);
       if (!data?.length) throw new Error('Deletion did not affect an accessible record');
 
@@ -1011,7 +1079,7 @@ export const crmTools: ToolDefinition[] = [
       properties: {},
     },
     handler: async (_args, ctx) => {
-      requirePermission(ctx, 'roles.manage');
+      requirePermission(ctx, 'roles.view');
 
       const { data, error } = await ctx.supabase
         .from('role_permissions')
