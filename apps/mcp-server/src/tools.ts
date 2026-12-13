@@ -841,6 +841,25 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_execute_report',
+    description: 'Execute a saved or ad-hoc report using the server-side column and filter allowlist.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        reportId: { type: 'string', description: 'Optional saved report UUID' },
+        config: { type: 'object', description: 'Optional validated report configuration' },
+      },
+    },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'reports.view');
+      const reportId = args.reportId === undefined || args.reportId === null ? null : requiredUuid(args.reportId, 'reportId');
+      if (args.config !== undefined && (typeof args.config !== 'object' || Array.isArray(args.config) || args.config === null)) throw new Error('config must be an object');
+      const { data, error } = await ctx.supabase.rpc('execute_custom_report', { p_report_id: reportId, p_config: args.config || null });
+      if (error) throw new Error(`Report execution failed: ${error.message}`);
+      return data;
+    },
+  },
+  {
     name: 'crm_get_sales_performance',
     description: 'Return the authorized sales-performance leaderboard for a bounded date period.',
     inputSchema: {
