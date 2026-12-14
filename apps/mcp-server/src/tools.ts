@@ -116,6 +116,24 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_create_email_draft',
+    description: 'Create an email draft linked to an authorized CRM record. Sending requires the configured server-side mailbox dispatch path.',
+    inputSchema: { type: 'object', properties: { relatedToType: { type: 'string', enum: ['account', 'contact', 'opportunity', 'lead'] }, relatedToId: { type: 'string' }, recipientEmail: { type: 'string' }, recipientName: { type: 'string' }, ccEmails: { type: 'array', items: { type: 'string' }, maxItems: 20 }, bccEmails: { type: 'array', items: { type: 'string' }, maxItems: 20 }, subject: { type: 'string' }, bodyHtml: { type: 'string' } }, required: ['relatedToType', 'relatedToId', 'recipientEmail', 'subject', 'bodyHtml'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'email.manage');
+      const relatedToId = requiredUuid(args.relatedToId, 'relatedToId');
+      if (typeof args.recipientEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(args.recipientEmail) || args.recipientEmail.length > 254) throw new Error('recipientEmail is invalid');
+      if (typeof args.subject !== 'string' || !args.subject.trim() || args.subject.length > 500) throw new Error('subject must be 1-500 characters');
+      if (typeof args.bodyHtml !== 'string' || args.bodyHtml.length > 200000) throw new Error('bodyHtml is invalid or too large');
+      const relationTables: Record<string, string> = { account: 'accounts_readable', contact: 'contacts_readable', opportunity: 'opportunities_readable', lead: 'leads' };
+      const { data: related, error: relationError } = await ctx.supabase.from(relationTables[args.relatedToType]).select('id').eq('id', relatedToId).single();
+      if (relationError || !related) throw new Error('Related CRM record is unavailable');
+      const { data, error } = await ctx.supabase.from('crm_emails').insert({ user_id: ctx.userId, related_to_type: args.relatedToType, related_to_id: relatedToId, recipient_email: args.recipientEmail.trim(), recipient_name: args.recipientName || null, cc_emails: Array.isArray(args.ccEmails) ? args.ccEmails : [], bcc_emails: Array.isArray(args.bccEmails) ? args.bccEmails : [], subject: args.subject.trim(), body_html: args.bodyHtml, status: 'draft', error_message: null, provider: null, sent_at: null }).select('id,related_to_type,related_to_id,recipient_email,subject,status,created_at').single();
+      if (error || !data) throw new Error(`Email draft could not be created: ${error?.message || 'not created'}`);
+      return data;
+    },
+  },
+  {
     name: 'crm_list_price_books',
     description: 'List accessible price books and their active pricing entries.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
