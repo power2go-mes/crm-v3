@@ -1023,6 +1023,61 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_list_currencies',
+    description: 'List configured company currencies and exchange rates.',
+    inputSchema: { type: 'object', properties: { date: { type: 'string' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'currencies.view');
+      const { data, error } = await ctx.supabase.rpc('company_currency_catalog', { p_date: args.date || null });
+      if (error) throw new Error(`Currencies could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_save_currency',
+    description: 'Create or update a company currency configuration.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, currency: { type: 'string' }, conversionRate: { type: 'number' }, decimalPlaces: { type: 'number' } }, required: ['currency', 'conversionRate', 'decimalPlaces'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'currencies.update');
+      const { data, error } = await ctx.supabase.rpc('save_company_currency', { p_id: args.id ? requiredUuid(args.id, 'id') : null, p_currency: args.currency, p_rate: args.conversionRate, p_decimal_places: args.decimalPlaces });
+      if (error) throw new Error(`Currency save failed: ${error.message}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_set_multiple_currency',
+    description: 'Enable or disable multi-currency mode for the CRM.',
+    inputSchema: { type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'settings.update');
+      const { error } = await ctx.supabase.rpc('set_multiple_currency_enabled', { p_enabled: args.enabled });
+      if (error) throw new Error(`Currency mode update failed: ${error.message}`);
+      return { enabled: args.enabled };
+    },
+  },
+  {
+    name: 'crm_set_default_currency',
+    description: 'Change the company default currency.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'settings.update');
+      const { error } = await ctx.supabase.rpc('change_company_default_currency', { p_id: requiredUuid(args.id, 'id') });
+      if (error) throw new Error(`Default currency update failed: ${error.message}`);
+      return { id: args.id };
+    },
+  },
+  {
+    name: 'crm_delete_currency',
+    description: 'Remove a company currency configuration.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'currencies.delete');
+      const { error } = await ctx.supabase.rpc('delete_company_currency', { p_id: requiredUuid(args.id, 'id') });
+      if (error) throw new Error(`Currency deletion failed: ${error.message}`);
+      return { deleted: true, id: args.id };
+    },
+  },
+  {
     name: 'crm_get_dashboard_summary',
     description: 'Get high-level CRM metrics scoped to user hierarchy and role via server-side aggregation.',
     inputSchema: {

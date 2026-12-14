@@ -12,6 +12,9 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_update_task: 'tasks.update',
     crm_create_department: 'departments.create', crm_update_department: 'departments.update',
     crm_delete_department: 'departments.delete', crm_restore_department: 'departments.restore',
+    crm_list_currencies: 'currencies.view', crm_save_currency: 'currencies.update',
+    crm_set_multiple_currency: 'settings.update', crm_set_default_currency: 'settings.update',
+    crm_delete_currency: 'currencies.delete',
     // The CRM permission catalog uses roles.view; roles.manage is not a
     // defined permission and would hide this tool from every authenticated user.
     crm_admin_list_roles: 'roles.view',
