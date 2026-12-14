@@ -116,6 +116,23 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_get_import_mapping_schema',
+    description: 'Return the allowed lead-import target fields, match fields, and mapping format before preparing an import.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => {
+      requirePermission(ctx, 'imports.view');
+      return {
+        module: 'leads',
+        mappingFormat: 'Object whose keys are CRM target fields and values are zero-based source CSV column indexes.',
+        targetFields: ['title', 'first_name', 'last_name', 'email', 'phone', 'company_name', 'status', 'lead_source', 'industry', 'no_of_employees', 'annual_revenue', 'country', 'state', 'city', 'zip_code', 'fax', 'requirements'],
+        matchFields: ['email', 'phone', 'first_name', 'last_name', 'company_name'],
+        modes: { create: 'Create rows only; match must be empty.', update: 'Update matching rows; at least one match field is required.', both: 'Update matches and create unmatched rows; at least one match field is required.' },
+        limits: { maxCsvBytes: 2097152, maxRows: 1000, maxColumns: 50, maxBatchRows: 250 },
+        example: { first_name: 0, last_name: 1, email: 2, company_name: 3 },
+      };
+    },
+  },
+  {
     name: 'crm_list_sales_quotas',
     description: 'List sales quotas and targets visible under CRM permissions.',
     inputSchema: { type: 'object', properties: { periodType: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'] }, periodStart: { type: 'string' }, limit: { type: 'number' } } },
@@ -584,7 +601,7 @@ export const crmTools: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        jobId: { type: 'string' }, mapping: { type: 'object' }, mode: { type: 'string', enum: ['create', 'update', 'both'] },
+        jobId: { type: 'string' }, mapping: { type: 'object', additionalProperties: { type: 'integer', minimum: 0, maximum: 49 }, propertyNames: { enum: ['title', 'first_name', 'last_name', 'email', 'phone', 'company_name', 'status', 'lead_source', 'industry', 'no_of_employees', 'annual_revenue', 'country', 'state', 'city', 'zip_code', 'fax', 'requirements'] } }, mode: { type: 'string', enum: ['create', 'update', 'both'] },
         match: { type: 'array', items: { type: 'string', enum: ['email', 'phone', 'first_name', 'last_name', 'company_name'] }, maxItems: 5 },
         limit: { type: 'number', minimum: 1, maximum: 250 },
       },
