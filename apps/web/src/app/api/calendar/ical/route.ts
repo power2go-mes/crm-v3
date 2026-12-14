@@ -1,20 +1,44 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export async function GET(req: NextRequest) {
   try {
     const supabase = await createClient();
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get('userId');
+    const token = searchParams.get('token');
+
+    let feedUserId = userId;
+    let queryClient = supabase;
+    if (token) {
+      const admin = createAdminClient();
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const { data: feedToken, error: tokenError } = await admin
+        .from('crm_calendar_feed_tokens')
+        .select('id,user_id')
+        .eq('token_hash', tokenHash)
+        .eq('is_active', true)
+        .single();
+      if (tokenError || !feedToken) return NextResponse.json({ error: 'Invalid or inactive calendar feed token' }, { status: 401 });
+      feedUserId = feedToken.user_id;
+      await admin.from('crm_calendar_feed_tokens').update({ last_used_at: new Date().toISOString() }).eq('id', feedToken.id);
+      queryClient = admin;
+    } else if (!userId) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return NextResponse.json({ error: 'Authentication required; use a tokenized feed URL' }, { status: 401 });
+      feedUserId = user.id;
+    }
 
     // Fetch user activities (meetings, calls, tasks)
-    let query = supabase
+    let query = queryClient
       .from('activities')
       .select('*')
       .order('start_time', { ascending: true });
 
-    if (userId) {
-      query = query.or(`assigned_to_id.eq.${userId},created_by_id.eq.${userId}`);
+    if (feedUserId) {
+      query = query.or(`assigned_to_id.eq.${feedUserId},created_by_id.eq.${feedUserId}`);
     }
 
     const { data: activities, error } = await query;

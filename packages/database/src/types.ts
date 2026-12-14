@@ -407,6 +407,32 @@ export interface Database {
         };
         Relationships: [];
       };
+      crm_calendar_feed_tokens: {
+        Row: {
+          id: string;
+          user_id: string;
+          token_hash: string;
+          label: string;
+          is_active: boolean;
+          created_at: string;
+          last_used_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          token_hash: string;
+          label?: string;
+          is_active?: boolean;
+          created_at?: string;
+          last_used_at?: string | null;
+        };
+        Update: {
+          label?: string;
+          is_active?: boolean;
+          last_used_at?: string | null;
+        };
+        Relationships: [];
+      };
       leads: {
         Row: {
           id: string;

@@ -39,6 +39,7 @@ export default function CalendarSettingsPage() {
   const [isSyncing, setIsSyncing] = useState<Record<string, boolean>>({});
   const [syncResult, setSyncResult] = useState<{ provider: string; message: string; success: boolean } | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [feedUrl, setFeedUrl] = useState<string | null>(null);
 
   const googleConn = connections.find((c) => c.provider === 'google_calendar');
   const msConn = connections.find((c) => c.provider === 'microsoft_outlook');
@@ -109,7 +110,17 @@ export default function CalendarSettingsPage() {
     }
   };
 
-  const icalFeedUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/calendar/ical` : '/api/calendar/ical';
+  const icalFeedUrl = feedUrl || (typeof window !== 'undefined' ? `${window.location.origin}/api/calendar/ical` : '/api/calendar/ical');
+
+  const handleGenerateFeedUrl = async () => {
+    const response = await fetch('/api/calendar/feed-token', { method: 'POST' });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not create feed token');
+    setFeedUrl(data.feedUrl);
+    await navigator.clipboard.writeText(data.feedUrl);
+    setCopiedUrl(true);
+    setTimeout(() => setCopiedUrl(false), 2500);
+  };
 
   const handleCopyFeedUrl = () => {
     navigator.clipboard.writeText(icalFeedUrl);
@@ -371,11 +382,11 @@ export default function CalendarSettingsPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleCopyFeedUrl}
+                  onClick={() => void handleGenerateFeedUrl()}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   {copiedUrl ? <Check className="h-3.5 w-3.5 text-[#4361ee]" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copiedUrl ? 'Copied URL!' : 'Copy Feed URL'}</span>
+                  <span>{copiedUrl ? 'Copied URL!' : 'Generate & Copy Feed URL'}</span>
                 </button>
                 <a
                   href="/api/calendar/ical"
