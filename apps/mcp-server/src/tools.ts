@@ -116,6 +116,24 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_sales_quotas',
+    description: 'List sales quotas and targets visible under CRM permissions.',
+    inputSchema: { type: 'object', properties: { periodType: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'] }, periodStart: { type: 'string' }, limit: { type: 'number' } } },
+    handler: async (args, ctx) => { requirePermission(ctx, 'sales_targets.view'); const limit = boundedLimit(args.limit, 100, 200); let query = ctx.supabase.from('crm_sales_quotas').select('*').order('period_start', { ascending: false }).limit(limit); if (args.periodType) query = query.eq('period_type', args.periodType); if (args.periodStart) query = query.eq('period_start', args.periodStart); const { data, error } = await query; if (error) throw new Error(`Sales quotas could not be loaded: ${error.message}`); return data || []; },
+  },
+  {
+    name: 'crm_save_sales_quota',
+    description: 'Create or update a sales quota for an accessible CRM user and period.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, userId: { type: 'string' }, periodType: { type: 'string', enum: ['monthly', 'quarterly', 'yearly'] }, periodStart: { type: 'string' }, periodEnd: { type: 'string' }, targetAmount: { type: 'number' }, currency: { type: 'string' } }, required: ['userId', 'periodType', 'periodStart', 'periodEnd', 'targetAmount'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'sales_targets.manage'); const userId = requiredUuid(args.userId, 'userId'); await assertAccessibleAssignee(ctx, userId); const amount = Number(args.targetAmount); if (!Number.isFinite(amount) || amount < 0 || typeof args.currency !== 'string' && args.currency !== undefined) throw new Error('Invalid sales quota values'); const row = { user_id: userId, period_type: args.periodType, period_start: args.periodStart, period_end: args.periodEnd, target_amount: amount, currency: args.currency || 'USD', created_by_id: ctx.userId, updated_at: new Date().toISOString() }; const query = args.id ? ctx.supabase.from('crm_sales_quotas').update(row).eq('id', requiredUuid(args.id, 'id')) : ctx.supabase.from('crm_sales_quotas').upsert(row, { onConflict: 'user_id,period_type,period_start' }); const { data, error } = await query.select('*').single(); if (error || !data) throw new Error(`Sales quota save failed: ${error?.message || 'not saved'}`); return data; },
+  },
+  {
+    name: 'crm_delete_sales_quota',
+    description: 'Delete a sales quota after explicit confirmation.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'confirmed'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'sales_targets.manage'); if (args.confirmed !== true) return { confirmationRequired: true }; const id = requiredUuid(args.id, 'id'); const { data, error } = await ctx.supabase.from('crm_sales_quotas').delete().eq('id', id).select('id').single(); if (error || !data) throw new Error(`Sales quota deletion failed: ${error?.message || 'quota unavailable'}`); return { deleted: true, id }; },
+  },
+  {
     name: 'crm_list_workflow_rules',
     description: 'List workflow automation rules visible to the authenticated user.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
