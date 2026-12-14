@@ -23,6 +23,8 @@ const deletableEntities: Record<string, { table: string; permission: string }> =
   task: { table: 'activities', permission: 'tasks.delete' },
   product: { table: 'crm_products', permission: 'products.delete' },
   quote: { table: 'crm_quotes', permission: 'quotes.delete' },
+  call: { table: 'activities', permission: 'calls.delete' },
+  meeting: { table: 'activities', permission: 'meetings.delete' },
 };
 
 function getDeletableEntity(entityType: string) {
@@ -905,6 +907,22 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_update_call',
+    description: 'Update an accessible call activity.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, subject: { type: 'string' }, description: { type: 'string' }, status: { type: 'string' }, callType: { type: 'string', enum: ['inbound', 'outbound'] }, durationMinutes: { type: 'number' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'calls.update');
+      const id = requiredUuid(args.id, 'id');
+      const changes: Record<string, unknown> = {};
+      const fields: Record<string, string> = { subject: 'subject', description: 'description', status: 'status', callType: 'call_type', durationMinutes: 'call_duration_minutes' };
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('activities').update(changes).eq('id', id).eq('activity_type', 'log_call').eq('assigned_to_id', ctx.userId).select('*').single();
+      if (error || !data) throw new Error('Call update was denied or the call is inaccessible');
+      return data;
+    },
+  },
+  {
     name: 'crm_list_meetings',
     description: 'List authorized meeting and event activity records.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
@@ -924,6 +942,22 @@ export const crmTools: ToolDefinition[] = [
       if (typeof args.subject !== 'string' || !args.subject.trim()) throw new Error('subject is required');
       const { data, error } = await ctx.supabase.from('activities').insert({ activity_type: 'meeting', subject: args.subject.trim(), description: args.description || null, start_time: args.startTime || null, end_time: args.endTime || null, location: args.location || null, meeting_url: args.meetingUrl || null, related_to_type: args.relatedToType || null, related_to_id: args.relatedToId ? requiredUuid(args.relatedToId, 'relatedToId') : null, assigned_to_id: ctx.userId, created_by_id: ctx.userId, status: 'not_started' }).select('*').single();
       if (error || !data) throw new Error(`Meeting creation failed: ${error?.message || 'record was not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_update_meeting',
+    description: 'Update an accessible meeting activity.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, subject: { type: 'string' }, description: { type: 'string' }, status: { type: 'string' }, startTime: { type: 'string' }, endTime: { type: 'string' }, location: { type: 'string' }, meetingUrl: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'meetings.update');
+      const id = requiredUuid(args.id, 'id');
+      const changes: Record<string, unknown> = {};
+      const fields: Record<string, string> = { subject: 'subject', description: 'description', status: 'status', startTime: 'start_time', endTime: 'end_time', location: 'location', meetingUrl: 'meeting_url' };
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('activities').update(changes).eq('id', id).in('activity_type', ['meeting', 'event']).eq('assigned_to_id', ctx.userId).select('*').single();
+      if (error || !data) throw new Error('Meeting update was denied or the meeting is inaccessible');
       return data;
     },
   },
@@ -1166,7 +1200,7 @@ export const crmTools: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote'], description: 'Type of record to delete' },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting'], description: 'Type of record to delete' },
         recordId: { type: 'string', description: 'UUID of the record to delete' },
       },
       required: ['entityType', 'recordId'],
@@ -1177,7 +1211,11 @@ export const crmTools: ToolDefinition[] = [
       requirePermission(ctx, permKey);
 
       // Verify the record exists and is accessible before generating confirmation
-      const { data, error } = await ctx.supabase.from(entity.table).select('id').eq('id', args.recordId).single();
+      let lookup = ctx.supabase.from(entity.table).select('id').eq('id', args.recordId);
+      if (args.entityType === 'task') lookup = lookup.eq('activity_type', 'task').eq('assigned_to_id', ctx.userId);
+      if (args.entityType === 'call') lookup = lookup.eq('activity_type', 'log_call').eq('assigned_to_id', ctx.userId);
+      if (args.entityType === 'meeting') lookup = lookup.in('activity_type', ['meeting', 'event']).eq('assigned_to_id', ctx.userId);
+      const { data, error } = await lookup.single();
       if (error || !data) {
         throw new Error(`Record ${args.recordId} not found or inaccessible.`);
       }
@@ -1205,7 +1243,7 @@ export const crmTools: ToolDefinition[] = [
       type: 'object',
       properties: {
         confirmationToken: { type: 'string', description: 'One-time confirmation token from crm_prepare_delete_record' },
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote'] },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting'] },
         recordId: { type: 'string', description: 'UUID of record' },
       },
       required: ['confirmationToken', 'entityType', 'recordId'],
@@ -1226,6 +1264,8 @@ export const crmTools: ToolDefinition[] = [
 
       let deletion = ctx.supabase.from(entity.table).delete().eq('id', args.recordId);
       if (args.entityType === 'task') deletion = deletion.eq('activity_type', 'task').eq('assigned_to_id', ctx.userId);
+      if (args.entityType === 'call') deletion = deletion.eq('activity_type', 'log_call').eq('assigned_to_id', ctx.userId);
+      if (args.entityType === 'meeting') deletion = deletion.in('activity_type', ['meeting', 'event']).eq('assigned_to_id', ctx.userId);
       const { data, error } = await deletion.select('id');
       if (error) throw new Error(`Deletion failed: ${error.message}`);
       if (!data?.length) throw new Error('Deletion did not affect an accessible record');
