@@ -378,7 +378,7 @@ export const crmTools: ToolDefinition[] = [
     handler: async (args, ctx) => {
       requirePermission(ctx, 'campaigns.export');
       const limit = boundedLimit(args.limit, 500, 500);
-      const { data, error } = await ctx.supabase.from('campaigns').select('id,campaign_name,campaign_type,status,start_date,end_date,expected_revenue,budget_cost,actual_cost,expected_response,number_sent,description,parent_campaign_id,created_at,updated_at').order('created_at', { ascending: false }).limit(limit);
+      const { data, error } = await ctx.supabase.from('campaigns_readable').select('id,campaign_name,campaign_type,status,start_date,end_date,expected_revenue,budget_cost,actual_cost,expected_response,number_sent,description,parent_campaign_id,created_at,updated_at').order('created_at', { ascending: false }).limit(limit);
       if (error) throw new Error(`Campaign export failed: ${error.message}`);
       return { module: 'campaigns', count: data?.length || 0, rows: data || [] };
     },
@@ -913,7 +913,7 @@ export const crmTools: ToolDefinition[] = [
       requirePermission(ctx, 'leads.export');
       requirePermission(ctx, 'leads.view');
       const limit = boundedLimit(args.limit, 100, 500);
-      let query = ctx.supabase.from('leads_readable').select('id,title,first_name,last_name,email,status,lead_source,industry,annual_revenue').limit(limit);
+      let query = ctx.supabase.from('leads').select('id,title,first_name,last_name,email,status,lead_source,industry,annual_revenue').limit(limit);
       if (args.search !== undefined) query = query.ilike('title', `%${safeSearchTerm(args.search)}%`);
       const { data, error } = await query.order('id', { ascending: true });
       if (error) throw new Error(`Lead export failed: ${error.message}`);
@@ -1480,7 +1480,7 @@ export const crmTools: ToolDefinition[] = [
     inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'campaigns.view');
-      const { data, error } = await ctx.supabase.from('campaigns').select('*').order('created_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
+      const { data, error } = await ctx.supabase.from('campaigns_readable').select('*').order('created_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
       if (error) throw new Error(`Campaigns could not be loaded: ${error.message}`);
       return data || [];
     },
