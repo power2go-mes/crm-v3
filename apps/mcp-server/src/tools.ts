@@ -1438,7 +1438,7 @@ export const crmTools: ToolDefinition[] = [
       const fields: Record<string, string> = { name: 'name', industry: 'industry', website: 'website', contactNumber: 'contact_number', annualRevenue: 'annual_revenue', noOfEmployees: 'no_of_employees', billingAddress: 'billing_address', shippingAddress: 'shipping_address' };
       for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
       if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
-      const { data, error } = await ctx.supabase.from('accounts').update(changes).eq('id', id).select('*').single();
+      const { data, error } = await ctx.supabase.from('accounts').update(changes).eq('id', id).select('id,name,account_owner_id,contact_number,annual_revenue,industry,no_of_employees,fax,account_source,website,billing_address,shipping_address,created_at,updated_at').single();
       if (error || !data) throw new Error('Account update was denied or the account is inaccessible');
       return maskSensitiveFields(data, ctx.primaryRole);
     },
@@ -1451,7 +1451,7 @@ export const crmTools: ToolDefinition[] = [
       requirePermission(ctx, 'contacts.create');
       if (typeof args.firstName !== 'string' || !args.firstName.trim() || typeof args.lastName !== 'string' || !args.lastName.trim()) throw new Error('firstName and lastName are required');
       const payload = { first_name: args.firstName.trim(), last_name: args.lastName.trim(), account_id: args.accountId ? requiredUuid(args.accountId, 'accountId') : null, email: args.email || null, title: args.title || null, contact_number: args.contactNumber || null, contact_owner_id: ctx.userId };
-      const { data, error } = await ctx.supabase.from('contacts').insert(payload).select('*').single();
+      const { data, error } = await ctx.supabase.from('contacts').insert(payload).select('id,account_id,first_name,last_name,title,email,contact_number,secondary_contact_number,contact_owner_id,created_at,updated_at,parent_contact_id,is_primary').single();
       if (error || !data) throw new Error(`Contact creation failed: ${error?.message || 'record was not created'}`);
       return maskSensitiveFields(data, ctx.primaryRole);
     },
@@ -1492,7 +1492,7 @@ export const crmTools: ToolDefinition[] = [
     handler: async (args, ctx) => {
       requirePermission(ctx, 'campaigns.create');
       if (typeof args.campaignName !== 'string' || !args.campaignName.trim()) throw new Error('campaignName is required');
-      const { data, error } = await ctx.supabase.from('campaigns').insert({ campaign_name: args.campaignName.trim(), campaign_type: args.campaignType, status: args.status || 'planned', start_date: args.startDate || null, end_date: args.endDate || null, description: args.description || null, expected_revenue: args.expectedRevenue ?? null, budget_cost: args.budgetCost ?? null, campaign_owner_id: ctx.userId }).select('*').single();
+      const { data, error } = await ctx.supabase.from('campaigns').insert({ campaign_name: args.campaignName.trim(), campaign_type: args.campaignType, status: args.status || 'planned', start_date: args.startDate || null, end_date: args.endDate || null, description: args.description || null, expected_revenue: args.expectedRevenue ?? null, budget_cost: args.budgetCost ?? null, campaign_owner_id: ctx.userId }).select('id,campaign_name,campaign_owner_id,status,start_date,end_date,expected_revenue,budget_cost,actual_cost,expected_response,number_sent,description,parent_campaign_id,created_at,updated_at').single();
       if (error || !data) throw new Error(`Campaign creation failed: ${error?.message || 'record was not created'}`);
       return data;
     },
@@ -1508,7 +1508,7 @@ export const crmTools: ToolDefinition[] = [
       const fields: Record<string, string> = { campaignName: 'campaign_name', status: 'status', description: 'description', startDate: 'start_date', endDate: 'end_date', expectedRevenue: 'expected_revenue', budgetCost: 'budget_cost' };
       for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
       if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
-      const { data, error } = await ctx.supabase.from('campaigns').update(changes).eq('id', id).select('*').single();
+      const { data, error } = await ctx.supabase.from('campaigns').update(changes).eq('id', id).select('id,campaign_name,campaign_owner_id,status,start_date,end_date,expected_revenue,budget_cost,actual_cost,expected_response,number_sent,description,parent_campaign_id,created_at,updated_at').single();
       if (error || !data) throw new Error('Campaign update was denied or the campaign is inaccessible');
       return data;
     },
