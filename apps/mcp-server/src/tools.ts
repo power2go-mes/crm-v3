@@ -116,6 +116,21 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_login_history',
+    description: 'List authorized sign-in and sign-out events for the current user, bounded to 100 records.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' }, userId: { type: 'string' } } },
+    handler: async (args, ctx) => {
+      const canTeam = ctx.permissions.includes('login_history.view_team') && ctx.permissions.includes('users.view');
+      if (!ctx.permissions.includes('login_history.view_own') && !canTeam) throw new Error('Access Denied: login history permission is required');
+      const limit = boundedLimit(args.limit, 50, 100);
+      const target = args.userId ? requiredUuid(args.userId, 'userId') : ctx.userId;
+      if (target !== ctx.userId && !canTeam) throw new Error('Access Denied: team login history permission is required');
+      const { data, error } = await ctx.supabase.from('crm_login_history').select('id,user_id,login_at,user_agent,ip,expires_at,ended_at,event_type').eq('user_id', target).order('login_at', { ascending: false }).limit(limit);
+      if (error) throw new Error(`Login history could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
     name: 'crm_list_export_history',
     description: 'List the authenticated user’s authorized export jobs and their processing status.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
