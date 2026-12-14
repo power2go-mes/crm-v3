@@ -115,6 +115,44 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_get_business_hours',
+    description: 'Read the company business-hours definition visible to the authenticated user.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => {
+      requirePermission(ctx, 'business_hours.view');
+      const { data, error } = await ctx.supabase.from('business_hours').select('id,definition,updated_at').eq('id', 1).maybeSingle();
+      if (error) throw new Error(`Business hours could not be loaded: ${error.message}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_list_holidays',
+    description: 'List accessible holidays linked or unlinked to company business hours.',
+    inputSchema: { type: 'object', properties: { linked: { type: 'boolean' }, search: { type: 'string' }, page: { type: 'number' } }, required: ['linked'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'holidays.view');
+      requirePermission(ctx, 'business_hours.view');
+      const page = boundedLimit(args.page, 1, 100000);
+      const search = args.search === undefined ? '' : safeSearchTerm(args.search);
+      const { data, error } = await ctx.supabase.rpc('business_holiday_catalog', { p_linked: args.linked === true, p_search: search, p_page: page });
+      if (error) throw new Error(`Holiday catalog could not be loaded: ${error.message}`);
+      return data || { count: 0, rows: [] };
+    },
+  },
+  {
+    name: 'crm_list_shifts',
+    description: 'List accessible named shift-hour definitions.',
+    inputSchema: { type: 'object', properties: { page: { type: 'number' }, search: { type: 'string' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'business_hours.view');
+      const page = boundedLimit(args.page, 1, 100000);
+      const search = args.search === undefined ? '' : safeSearchTerm(args.search);
+      const { data, error } = await ctx.supabase.rpc('shift_hours_catalog', { p_page: page, p_search: search });
+      if (error) throw new Error(`Shift catalog could not be loaded: ${error.message}`);
+      return data || { count: 0, rows: [] };
+    },
+  },
+  {
     name: 'crm_prepare_lead_import',
     description: 'Prepare a bounded CSV lead import job. The import requires imports and lead create permissions and never bypasses field-level access controls.',
     inputSchema: {
