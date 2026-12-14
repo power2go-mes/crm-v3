@@ -116,6 +116,22 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_send_notification',
+    description: 'Send a notification to an authorized CRM user in the caller’s reporting hierarchy.',
+    inputSchema: { type: 'object', properties: { userId: { type: 'string' }, title: { type: 'string' }, message: { type: 'string' }, url: { type: 'string' }, category: { type: 'string', enum: ['general', 'lead', 'task', 'call', 'meeting', 'deal', 'system', 'campaign', 'account', 'contact'] } }, required: ['userId', 'title', 'message'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'notifications.create');
+      const userId = requiredUuid(args.userId, 'userId');
+      await assertAccessibleAssignee(ctx, userId);
+      if (typeof args.title !== 'string' || !args.title.trim() || args.title.length > 200) throw new Error('title must be 1-200 characters');
+      if (typeof args.message !== 'string' || !args.message.trim() || args.message.length > 4000) throw new Error('message must be 1-4000 characters');
+      if (args.url !== undefined && (typeof args.url !== 'string' || args.url.length > 2000)) throw new Error('url must be at most 2000 characters');
+      const { data, error } = await ctx.supabase.rpc('create_notification', { p_user_id: userId, p_title: args.title.trim(), p_message: args.message.trim(), p_url: args.url || null, p_category: args.category || 'general' });
+      if (error || !data) throw new Error(`Notification could not be sent: ${error?.message || 'not created'}`);
+      return { id: data, userId, sent: true };
+    },
+  },
+  {
     name: 'crm_list_notifications',
     description: 'List notifications received by the authenticated CRM user.',
     inputSchema: { type: 'object', properties: { unreadOnly: { type: 'boolean' }, limit: { type: 'number' } } },
