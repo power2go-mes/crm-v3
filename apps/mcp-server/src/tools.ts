@@ -116,6 +116,24 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_calendar_connections',
+    description: 'List the authenticated user’s calendar synchronization connections.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => { requirePermission(ctx, 'calendar.sync'); const { data, error } = await ctx.supabase.from('crm_calendar_connections').select('id,provider,calendar_id,calendar_name,sync_status,sync_direction,last_synced_at,error_message,created_at,updated_at').eq('user_id', ctx.userId); if (error) throw new Error(`Calendar connections could not be loaded: ${error.message}`); return data || []; },
+  },
+  {
+    name: 'crm_save_calendar_connection',
+    description: 'Configure a calendar synchronization connection. This stores configuration only; provider OAuth and actual sync remain server-side.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, provider: { type: 'string', enum: ['google_calendar', 'microsoft_outlook'] }, calendarId: { type: 'string' }, calendarName: { type: 'string' }, syncDirection: { type: 'string', enum: ['both', 'crm_to_external', 'external_to_crm'] }, syncStatus: { type: 'string', enum: ['unconfigured', 'connected', 'syncing', 'error', 'disabled'] } }, required: ['provider'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'calendar.sync'); const row = { user_id: ctx.userId, provider: args.provider, calendar_id: args.calendarId || null, calendar_name: args.calendarName || null, sync_direction: args.syncDirection || 'both', sync_status: args.syncStatus || 'unconfigured', updated_at: new Date().toISOString() }; const query = args.id ? ctx.supabase.from('crm_calendar_connections').update(row).eq('id', requiredUuid(args.id, 'id')).eq('user_id', ctx.userId) : ctx.supabase.from('crm_calendar_connections').upsert(row, { onConflict: 'user_id,provider' }); const { data, error } = await query.select('id,provider,calendar_id,calendar_name,sync_status,sync_direction,last_synced_at,error_message,updated_at').single(); if (error || !data) throw new Error(`Calendar connection save failed: ${error?.message || 'not saved'}`); return data; },
+  },
+  {
+    name: 'crm_list_calendar_links',
+    description: 'List CRM activities linked to external calendar events for an owned connection.',
+    inputSchema: { type: 'object', properties: { connectionId: { type: 'string' }, limit: { type: 'number' } }, required: ['connectionId'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'calendar.sync'); const limit = boundedLimit(args.limit, 100, 200); const id = requiredUuid(args.connectionId, 'connectionId'); const { data, error } = await ctx.supabase.from('crm_calendar_sync_links').select('id,connection_id,activity_id,external_event_id,last_sync_hash,synced_at').eq('connection_id', id).limit(limit); if (error) throw new Error(`Calendar links could not be loaded: ${error.message}`); return data || []; },
+  },
+  {
     name: 'crm_list_duplicate_rules',
     description: 'List configured duplicate-detection rules.',
     inputSchema: { type: 'object', properties: {} },

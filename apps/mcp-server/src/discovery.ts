@@ -41,6 +41,7 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_get_mcp_version: 'settings.view', crm_health_check: 'settings.view', crm_get_import_job: 'imports.view',
     crm_create_lead_export_job: 'exports.view', crm_get_export_job: 'exports.view',
     crm_list_duplicate_rules: 'data_quality.manage', crm_find_duplicate_accounts: 'data_quality.manage', crm_find_duplicate_contacts: 'data_quality.manage',
+    crm_list_calendar_connections: 'calendar.sync', crm_save_calendar_connection: 'calendar.sync', crm_list_calendar_links: 'calendar.sync',
     crm_get_export_download_urls: 'exports.view',
     crm_delete_price_book_entry: 'price_books.manage', crm_delete_email_draft: 'email.manage',
     crm_get_business_hours: 'business_hours.view', crm_list_holidays: 'holidays.view', crm_list_shifts: 'business_hours.view',
