@@ -115,6 +115,66 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_prepare_lead_import',
+    description: 'Prepare a bounded CSV lead import job. The import requires imports and lead create permissions and never bypasses field-level access controls.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Import name, 1-100 characters' },
+        filename: { type: 'string', description: 'CSV filename' },
+        csv: { type: 'string', description: 'Original CSV text, maximum 2 MiB' },
+        headers: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50 },
+        rows: { type: 'array', items: { type: 'array', items: { type: 'string' } }, minItems: 1, maxItems: 1000 },
+      },
+      required: ['name', 'filename', 'csv', 'headers', 'rows'],
+    },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'imports.create');
+      requirePermission(ctx, 'imports.view');
+      requirePermission(ctx, 'leads.create');
+      requirePermission(ctx, 'leads.view');
+      if (typeof args.name !== 'string' || args.name.trim().length < 1 || args.name.trim().length > 100) throw new Error('name must be 1-100 characters');
+      if (typeof args.filename !== 'string' || !/\.csv$/iu.test(args.filename) || args.filename.length > 255) throw new Error('filename must be a CSV filename');
+      if (typeof args.csv !== 'string' || Buffer.byteLength(args.csv, 'utf8') > 2 * 1024 * 1024) throw new Error('csv exceeds the 2 MiB limit');
+      if (!Array.isArray(args.headers) || args.headers.length < 1 || args.headers.length > 50 || args.headers.some((v: unknown) => typeof v !== 'string' || !v.trim() || v.length > 4000)) throw new Error('headers are invalid');
+      if (new Set(args.headers.map((v: string) => v.toLowerCase())).size !== args.headers.length) throw new Error('headers must be unique');
+      if (!Array.isArray(args.rows) || args.rows.length < 1 || args.rows.length > 1000 || Buffer.byteLength(JSON.stringify(args.rows), 'utf8') > 4 * 1024 * 1024) throw new Error('rows exceed the import limits');
+      if (args.rows.some((row: unknown) => !Array.isArray(row) || row.length !== args.headers.length || row.some((v: unknown) => typeof v !== 'string' || v.length > 4000))) throw new Error('rows must match the header count and contain text cells');
+      const { data, error } = await ctx.supabase.rpc('create_lead_import', { p_name: args.name.trim(), p_filename: args.filename, p_csv: args.csv, p_headers: args.headers, p_rows: args.rows });
+      if (error || !data) throw new Error(`Lead import could not be prepared: ${error?.message || 'no job was created'}`);
+      return { jobId: data, status: 'ready', rows: args.rows.length, headers: args.headers };
+    },
+  },
+  {
+    name: 'crm_run_lead_import',
+    description: 'Run or resume a prepared lead import in a bounded batch. Update/both modes also require leads.update.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        jobId: { type: 'string' }, mapping: { type: 'object' }, mode: { type: 'string', enum: ['create', 'update', 'both'] },
+        match: { type: 'array', items: { type: 'string', enum: ['email', 'phone', 'first_name', 'last_name', 'company_name'] }, maxItems: 5 },
+        limit: { type: 'number', minimum: 1, maximum: 250 },
+      },
+      required: ['jobId', 'mapping', 'mode', 'match'],
+    },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'imports.create');
+      requirePermission(ctx, 'imports.view');
+      requirePermission(ctx, 'leads.create');
+      requirePermission(ctx, 'leads.view');
+      const jobId = requiredUuid(args.jobId, 'jobId');
+      if (!['create', 'update', 'both'].includes(args.mode) || !args.mapping || typeof args.mapping !== 'object' || Array.isArray(args.mapping)) throw new Error('Invalid import mode or mapping');
+      const match = Array.isArray(args.match) ? args.match : [];
+      if (new Set(match).size !== match.length || match.some((v: unknown) => !['email', 'phone', 'first_name', 'last_name', 'company_name'].includes(String(v)))) throw new Error('Invalid match fields');
+      if (args.mode !== 'create' && !match.length) throw new Error('Update imports require at least one match field');
+      if (args.mode !== 'create') requirePermission(ctx, 'leads.update');
+      const limit = boundedLimit(args.limit, 250, 250);
+      const { data, error } = await ctx.supabase.rpc('run_lead_import', { p_job: jobId, p_mapping: args.mapping, p_mode: args.mode, p_match: match, p_limit: limit });
+      if (error || !data) throw new Error(`Lead import failed: ${error?.message || 'no result returned'}`);
+      return data;
+    },
+  },
+  {
     name: 'crm_whoami',
     description: 'Returns the currently authenticated CRM user context, assigned canonical role, hierarchy scope, and permissions.',
     inputSchema: {
