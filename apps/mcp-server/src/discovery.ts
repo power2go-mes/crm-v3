@@ -37,6 +37,9 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_execute_report: 'reports.view',
     crm_prepare_lead_import: 'imports.create', crm_run_lead_import: 'imports.create',
     crm_get_business_hours: 'business_hours.view', crm_list_holidays: 'holidays.view', crm_list_shifts: 'business_hours.view',
+    crm_save_business_hours: 'business_hours.update', crm_save_holiday: 'holidays.update', crm_link_business_holidays: 'business_hours.update',
+    crm_save_shift: 'business_hours.update', crm_delete_holiday: 'holidays.delete', crm_delete_shift: 'business_hours.delete',
+    crm_update_role_permissions: 'roles.update',
   };
   if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
   if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));

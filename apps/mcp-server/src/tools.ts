@@ -115,6 +115,96 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_save_business_hours',
+    description: 'Create or update the single company business-hours definition. The database validates the complete schedule.',
+    inputSchema: { type: 'object', properties: { definition: { type: 'object' }, create: { type: 'boolean' } }, required: ['definition', 'create'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, args.create === true ? 'business_hours.create' : 'business_hours.update');
+      const { error } = await ctx.supabase.rpc('save_business_hours', { p_definition: args.definition, p_create: args.create === true });
+      if (error) throw new Error(`Business hours save failed: ${error.message}`);
+      return { saved: true };
+    },
+  },
+  {
+    name: 'crm_save_holiday',
+    description: 'Create or update an accessible holiday definition and its scoped users.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, definition: { type: 'object' }, userIds: { type: 'array', items: { type: 'string' }, maxItems: 200 } }, required: ['definition', 'userIds'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, args.id ? 'holidays.update' : 'holidays.create');
+      const userIds = Array.isArray(args.userIds) ? args.userIds.map((id: unknown) => requiredUuid(id, 'userId')) : [];
+      const { data, error } = await ctx.supabase.rpc('save_holiday', { p_id: args.id ? requiredUuid(args.id, 'id') : null, p_definition: args.definition, p_users: userIds });
+      if (error) throw new Error(`Holiday save failed: ${error.message}`);
+      return { id: data };
+    },
+  },
+  {
+    name: 'crm_link_business_holidays',
+    description: 'Link or unlink accessible company holidays from the business-hours calendar.',
+    inputSchema: { type: 'object', properties: { holidayIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 200 }, remove: { type: 'boolean' } }, required: ['holidayIds', 'remove'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'business_hours.update');
+      const ids = args.holidayIds.map((id: unknown) => requiredUuid(id, 'holidayId'));
+      const { error } = await ctx.supabase.rpc('set_business_hour_holidays', { p_ids: ids, p_remove: args.remove === true });
+      if (error) throw new Error(`Business holiday link failed: ${error.message}`);
+      return { updated: ids.length, removed: args.remove === true };
+    },
+  },
+  {
+    name: 'crm_save_shift',
+    description: 'Create or update a named shift-hours definition and scoped users.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, definition: { type: 'object' }, userIds: { type: 'array', items: { type: 'string' }, maxItems: 200 } }, required: ['definition', 'userIds'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, args.id ? 'business_hours.update' : 'business_hours.create');
+      const userIds = Array.isArray(args.userIds) ? args.userIds.map((id: unknown) => requiredUuid(id, 'userId')) : [];
+      const { data, error } = await ctx.supabase.rpc('save_shift_hours', { p_id: args.id ? requiredUuid(args.id, 'id') : null, p_definition: args.definition, p_users: userIds });
+      if (error) throw new Error(`Shift save failed: ${error.message}`);
+      return { id: data };
+    },
+  },
+  {
+    name: 'crm_delete_holiday',
+    description: 'Delete an accessible holiday after the caller explicitly confirms the action.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'confirmed'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'holidays.delete');
+      if (args.confirmed !== true) return { confirmationRequired: true, message: 'Set confirmed=true to delete this holiday.' };
+      const id = requiredUuid(args.id, 'id');
+      const { error } = await ctx.supabase.rpc('delete_holiday', { p_id: id });
+      if (error) throw new Error(`Holiday deletion failed: ${error.message}`);
+      return { deleted: true, id };
+    },
+  },
+  {
+    name: 'crm_delete_shift',
+    description: 'Delete an accessible named shift after explicit confirmation.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'confirmed'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'business_hours.delete');
+      if (args.confirmed !== true) return { confirmationRequired: true, message: 'Set confirmed=true to delete this shift.' };
+      const id = requiredUuid(args.id, 'id');
+      const { error } = await ctx.supabase.rpc('delete_shift_hours', { p_id: id });
+      if (error) throw new Error(`Shift deletion failed: ${error.message}`);
+      return { deleted: true, id };
+    },
+  },
+  {
+    name: 'crm_update_role_permissions',
+    description: 'Replace the permission grants for a custom role. Canonical roles cannot be modified through this tool.',
+    inputSchema: { type: 'object', properties: { roleId: { type: 'string' }, grants: { type: 'array', items: { type: 'object' }, maxItems: 300 } }, required: ['roleId', 'grants'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'roles.update');
+      if (typeof args.roleId !== 'string' || !args.roleId.trim() || ['SUPER_ADMIN', 'HEAD_OF_SALES', 'RSM', 'SSM', 'ASM', 'BDO'].includes(args.roleId)) throw new Error('Only custom roles can be edited');
+      if (!Array.isArray(args.grants) || args.grants.some((g: any) => typeof g?.permissionId !== 'string' || typeof g?.isGranted !== 'boolean')) throw new Error('grants must contain permissionId and isGranted');
+      const { error: deleteError } = await ctx.supabase.from('role_permissions').delete().eq('role_id', args.roleId);
+      if (deleteError) throw new Error(`Role permissions could not be cleared: ${deleteError.message}`);
+      if (args.grants.length) {
+        const { error } = await ctx.supabase.from('role_permissions').insert(args.grants.map((g: any) => ({ role_id: args.roleId, permission_id: g.permissionId, is_granted: g.isGranted })));
+        if (error) throw new Error(`Role permissions could not be saved: ${error.message}`);
+      }
+      return { roleId: args.roleId, grants: args.grants.length };
+    },
+  },
+  {
     name: 'crm_get_business_hours',
     description: 'Read the company business-hours definition visible to the authenticated user.',
     inputSchema: { type: 'object', properties: {} },
