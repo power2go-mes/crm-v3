@@ -116,6 +116,25 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_create_lead_export_job',
+    description: 'Create a resumable background lead export job using authorized columns.',
+    inputSchema: { type: 'object', properties: { columns: { type: 'array', items: { type: 'string', enum: ['title', 'first_name', 'last_name', 'email', 'phone', 'company_name', 'status', 'lead_source', 'industry', 'annual_revenue', 'no_of_employees', 'country', 'state', 'city', 'zip_code', 'fax', 'requirements'] }, minItems: 1, maxItems: 50 }, timeZone: { type: 'string', maxLength: 100 } }, required: ['columns'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'exports.view'); requirePermission(ctx, 'leads.view'); requirePermission(ctx, 'leads.export');
+      if (!Array.isArray(args.columns) || args.columns.length < 1 || new Set(args.columns).size !== args.columns.length) throw new Error('columns must be a unique non-empty list');
+      const timeZone = args.timeZone || 'UTC'; try { new Intl.DateTimeFormat('en-GB', { timeZone }).format(); } catch { throw new Error('timeZone must be a valid IANA timezone'); }
+      const { data, error } = await ctx.supabase.from('crm_export_jobs').insert({ module: 'leads', columns: args.columns, time_zone: timeZone }).select('id,status,created_at').single();
+      if (error || !data) throw new Error(`Export job could not be created: ${error?.message || 'not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_get_export_job',
+    description: 'Get detailed status and storage path metadata for an owned lead export job.',
+    inputSchema: { type: 'object', properties: { jobId: { type: 'string' } }, required: ['jobId'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'exports.view'); requirePermission(ctx, 'leads.view'); requirePermission(ctx, 'leads.export'); const id = requiredUuid(args.jobId, 'jobId'); const { data, error } = await ctx.supabase.from('crm_export_jobs').select('id,user_id,module,columns,time_zone,status,processed_rows,part_count,output_bytes,storage_path,error_message,created_at,completed_at').eq('id', id).eq('user_id', ctx.userId).single(); if (error || !data) throw new Error(`Export job unavailable: ${error?.message || 'not found'}`); return data; },
+  },
+  {
     name: 'crm_get_mcp_version',
     description: 'Return MCP protocol and catalog version information.',
     inputSchema: { type: 'object', properties: {} },
