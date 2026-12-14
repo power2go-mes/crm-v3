@@ -751,6 +751,42 @@ export const crmTools: ToolDefinition[] = [
 
   // 4. ACCOUNTS & CONTACTS
   {
+    name: 'crm_export_accounts',
+    description: 'Export authorized account records as structured rows, bounded to 500 records.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'accounts.export');
+      const limit = boundedLimit(args.limit, 500, 500);
+      const { data, error } = await ctx.supabase.from('accounts_readable').select('*').order('name').limit(limit);
+      if (error) throw new Error(`Account export failed: ${error.message}`);
+      return { module: 'accounts', count: data?.length || 0, rows: data || [] };
+    },
+  },
+  {
+    name: 'crm_export_contacts',
+    description: 'Export authorized contact records as structured rows, bounded to 500 records.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'contacts.export');
+      const limit = boundedLimit(args.limit, 500, 500);
+      const { data, error } = await ctx.supabase.from('contacts_readable').select('*').order('last_name').limit(limit);
+      if (error) throw new Error(`Contact export failed: ${error.message}`);
+      return { module: 'contacts', count: data?.length || 0, rows: (data || []).map(row => maskSensitiveFields(row, ctx.primaryRole)) };
+    },
+  },
+  {
+    name: 'crm_export_opportunities',
+    description: 'Export authorized opportunity records as structured rows, bounded to 500 records.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'opportunities.export');
+      const limit = boundedLimit(args.limit, 500, 500);
+      const { data, error } = await ctx.supabase.from('opportunities_readable').select('*').order('created_at', { ascending: false }).limit(limit);
+      if (error) throw new Error(`Opportunity export failed: ${error.message}`);
+      return { module: 'opportunities', count: data?.length || 0, rows: (data || []).map(row => maskSensitiveFields(row, ctx.primaryRole)) };
+    },
+  },
+  {
     name: 'crm_create_account',
     description: 'Create a business account owned by the authenticated user. Requires accounts.create.',
     inputSchema: {
