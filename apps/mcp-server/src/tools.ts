@@ -116,6 +116,24 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_duplicate_rules',
+    description: 'List configured duplicate-detection rules.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => { requirePermission(ctx, 'data_quality.manage'); const { data, error } = await ctx.supabase.from('crm_duplicate_rules').select('id,entity_type,rule_name,match_fields,threshold,is_active,created_at').order('entity_type').order('rule_name'); if (error) throw new Error(`Duplicate rules could not be loaded: ${error.message}`); return data || []; },
+  },
+  {
+    name: 'crm_find_duplicate_accounts',
+    description: 'Find possible duplicate accounts using name, phone, or website signals.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, phone: { type: 'string' }, website: { type: 'string' }, excludeId: { type: 'string' } } },
+    handler: async (args, ctx) => { requirePermission(ctx, 'data_quality.manage'); const { data, error } = await ctx.supabase.rpc('find_duplicate_accounts', { p_name: args.name || null, p_phone: args.phone || null, p_website: args.website || null, p_exclude_id: args.excludeId ? requiredUuid(args.excludeId, 'excludeId') : null }); if (error) throw new Error(`Account duplicate scan failed: ${error.message}`); return data || []; },
+  },
+  {
+    name: 'crm_find_duplicate_contacts',
+    description: 'Find possible duplicate contacts using email, phone, or name signals.',
+    inputSchema: { type: 'object', properties: { email: { type: 'string' }, phone: { type: 'string' }, firstName: { type: 'string' }, lastName: { type: 'string' }, excludeId: { type: 'string' } } },
+    handler: async (args, ctx) => { requirePermission(ctx, 'data_quality.manage'); const { data, error } = await ctx.supabase.rpc('find_duplicate_contacts', { p_email: args.email || null, p_phone: args.phone || null, p_first_name: args.firstName || null, p_last_name: args.lastName || null, p_exclude_id: args.excludeId ? requiredUuid(args.excludeId, 'excludeId') : null }); if (error) throw new Error(`Contact duplicate scan failed: ${error.message}`); return data || []; },
+  },
+  {
     name: 'crm_get_export_download_urls',
     description: 'Return short-lived signed download URLs for completed owned lead-export CSV parts.',
     inputSchema: { type: 'object', properties: { jobId: { type: 'string' }, expiresInSeconds: { type: 'number' } }, required: ['jobId'] },
