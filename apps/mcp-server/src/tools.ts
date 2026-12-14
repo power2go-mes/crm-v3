@@ -116,6 +116,47 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_recycle_bin',
+    description: 'List soft-deleted CRM records available to the authenticated user.',
+    inputSchema: { type: 'object', properties: { model: { type: 'string' }, limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'recycle_bin.view');
+      const limit = boundedLimit(args.limit, 100, 100);
+      const models = ['leads', 'accounts', 'contacts', 'opportunities', 'activities', 'departments', 'campaigns'];
+      if (args.model !== undefined && (typeof args.model !== 'string' || !models.includes(args.model))) throw new Error('Invalid recycle-bin model');
+      let query = ctx.supabase.from('crm_recycle_bin').select('id,model_name,record_id,record_name,deleted_by_id,deleted_at').order('deleted_at', { ascending: false }).limit(limit);
+      if (args.model) query = query.eq('model_name', args.model);
+      const { data, error } = await query;
+      if (error) throw new Error(`Recycle bin could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_restore_recycle_item',
+    description: 'Restore one soft-deleted CRM record using the existing permission-checked database RPC.',
+    inputSchema: { type: 'object', properties: { recycleId: { type: 'string' } }, required: ['recycleId'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'recycle_bin.restore');
+      const id = requiredUuid(args.recycleId, 'recycleId');
+      const { data, error } = await ctx.supabase.rpc('restore_recycle_bin_item', { p_recycle_id: id });
+      if (error || data !== true) throw new Error(`Recycle-bin restore failed: ${error?.message || 'record was not restored'}`);
+      return { restored: true, id };
+    },
+  },
+  {
+    name: 'crm_purge_recycle_item',
+    description: 'Permanently remove one recycle-bin entry after explicit confirmation.',
+    inputSchema: { type: 'object', properties: { recycleId: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['recycleId', 'confirmed'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'recycle_bin.delete');
+      if (args.confirmed !== true) return { confirmationRequired: true, message: 'Set confirmed=true to permanently purge this recycle-bin entry.' };
+      const id = requiredUuid(args.recycleId, 'recycleId');
+      const { data, error } = await ctx.supabase.from('crm_recycle_bin').delete().eq('id', id).select('id').single();
+      if (error || !data) throw new Error(`Recycle-bin purge failed: ${error?.message || 'entry unavailable'}`);
+      return { purged: true, id };
+    },
+  },
+  {
     name: 'crm_delete_role',
     description: 'Delete a custom role after explicit confirmation. Canonical roles are protected and cannot be deleted.',
     inputSchema: { type: 'object', properties: { roleId: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['roleId', 'confirmed'] },
