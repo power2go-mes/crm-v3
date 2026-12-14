@@ -24,6 +24,7 @@ const deletableEntities: Record<string, { table: string; permission: string }> =
   product: { table: 'crm_products', permission: 'products.delete' },
   quote: { table: 'crm_quotes', permission: 'quotes.delete' },
   report: { table: 'crm_custom_reports', permission: 'reports.manage' },
+  campaign: { table: 'campaigns', permission: 'campaigns.delete' },
   call: { table: 'activities', permission: 'calls.delete' },
   meeting: { table: 'activities', permission: 'meetings.delete' },
 };
@@ -114,6 +115,68 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
+  {
+    name: 'crm_delete_role',
+    description: 'Delete a custom role after explicit confirmation. Canonical roles are protected and cannot be deleted.',
+    inputSchema: { type: 'object', properties: { roleId: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['roleId', 'confirmed'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'roles.update');
+      const roleId = typeof args.roleId === 'string' ? args.roleId.trim() : '';
+      if (!roleId || ['SUPER_ADMIN', 'HEAD_OF_SALES', 'RSM', 'SSM', 'ASM', 'BDO'].includes(roleId)) throw new Error('Only custom roles can be deleted');
+      if (args.confirmed !== true) return { confirmationRequired: true, message: 'Set confirmed=true to delete this custom role.' };
+      const { data, error } = await ctx.supabase.from('roles').delete().eq('id', roleId).select('id').single();
+      if (error || !data) throw new Error(`Role deletion failed: ${error?.message || 'role unavailable'}`);
+      return { deleted: true, id: data.id };
+    },
+  },
+  {
+    name: 'crm_export_campaigns',
+    description: 'Export authorized campaign records as structured rows, bounded to 500 records.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'campaigns.export');
+      const limit = boundedLimit(args.limit, 500, 500);
+      const { data, error } = await ctx.supabase.from('campaigns').select('id,campaign_name,campaign_type,status,start_date,end_date,expected_revenue,budget_cost,actual_cost,expected_response,number_sent,description,parent_campaign_id,created_at,updated_at').order('created_at', { ascending: false }).limit(limit);
+      if (error) throw new Error(`Campaign export failed: ${error.message}`);
+      return { module: 'campaigns', count: data?.length || 0, rows: data || [] };
+    },
+  },
+  {
+    name: 'crm_add_campaign_member',
+    description: 'Add a lead or contact to an accessible campaign.',
+    inputSchema: { type: 'object', properties: { campaignId: { type: 'string' }, memberType: { type: 'string', enum: ['lead', 'contact'] }, targetId: { type: 'string' }, status: { type: 'string', enum: ['planned', 'sent', 'recieved', 'responded'] } }, required: ['campaignId', 'memberType', 'targetId', 'status'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'campaigns.update');
+      const campaignId = requiredUuid(args.campaignId, 'campaignId'); const targetId = requiredUuid(args.targetId, 'targetId');
+      const row = { campaign_id: campaignId, member_type: args.memberType, lead_id: args.memberType === 'lead' ? targetId : null, contact_id: args.memberType === 'contact' ? targetId : null, member_status: args.status };
+      const { data, error } = await ctx.supabase.from('campaign_members').insert(row).select('*').single();
+      if (error || !data) throw new Error(`Campaign member could not be added: ${error?.message || 'not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_update_campaign_member',
+    description: 'Update the status of a campaign member.',
+    inputSchema: { type: 'object', properties: { campaignId: { type: 'string' }, memberId: { type: 'string' }, status: { type: 'string', enum: ['planned', 'sent', 'recieved', 'responded'] } }, required: ['campaignId', 'memberId', 'status'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'campaigns.update');
+      const { data, error } = await ctx.supabase.from('campaign_members').update({ member_status: args.status }).eq('id', requiredUuid(args.memberId, 'memberId')).eq('campaign_id', requiredUuid(args.campaignId, 'campaignId')).select('*').single();
+      if (error || !data) throw new Error(`Campaign member update failed: ${error?.message || 'member unavailable'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_remove_campaign_member',
+    description: 'Remove a campaign member after explicit confirmation.',
+    inputSchema: { type: 'object', properties: { campaignId: { type: 'string' }, memberId: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['campaignId', 'memberId', 'confirmed'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'campaigns.update');
+      if (args.confirmed !== true) return { confirmationRequired: true, message: 'Set confirmed=true to remove this campaign member.' };
+      const { data, error } = await ctx.supabase.from('campaign_members').delete().eq('id', requiredUuid(args.memberId, 'memberId')).eq('campaign_id', requiredUuid(args.campaignId, 'campaignId')).select('id').single();
+      if (error || !data) throw new Error(`Campaign member removal failed: ${error?.message || 'member unavailable'}`);
+      return { removed: true, id: data.id };
+    },
+  },
   {
     name: 'crm_save_business_hours',
     description: 'Create or update the single company business-hours definition. The database validates the complete schedule.',
@@ -1540,7 +1603,7 @@ export const crmTools: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting', 'report'], description: 'Type of record to delete' },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting', 'report', 'campaign'], description: 'Type of record to delete' },
         recordId: { type: 'string', description: 'UUID of the record to delete' },
       },
       required: ['entityType', 'recordId'],
@@ -1583,7 +1646,7 @@ export const crmTools: ToolDefinition[] = [
       type: 'object',
       properties: {
         confirmationToken: { type: 'string', description: 'One-time confirmation token from crm_prepare_delete_record' },
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting', 'report'] },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting', 'report', 'campaign'] },
         recordId: { type: 'string', description: 'UUID of record' },
       },
       required: ['confirmationToken', 'entityType', 'recordId'],
