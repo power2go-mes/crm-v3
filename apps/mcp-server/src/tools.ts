@@ -428,6 +428,76 @@ export const crmTools: ToolDefinition[] = [
     },
   },
 
+  {
+    name: 'crm_update_user',
+    description: 'Update an employee profile.',
+    inputSchema: { type: 'object', properties: { userId: { type: 'string' }, firstName: { type: 'string' }, lastName: { type: 'string' }, phone: { type: 'string' }, department: { type: 'string' }, designation: { type: 'string' } }, required: ['userId'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'users.update');
+      const id = requiredUuid(args.userId, 'userId');
+      const changes: Record<string, unknown> = {};
+      for (const [input, column] of Object.entries({ firstName: 'first_name', lastName: 'last_name', phone: 'phone', department: 'department', designation: 'designation' })) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('user_profiles').update(changes).eq('id', id).select('id,email,first_name,last_name,phone,department,designation,is_active').single();
+      if (error || !data) throw new Error('User update was denied or the user is inaccessible');
+      return data;
+    },
+  },
+  {
+    name: 'crm_deactivate_user',
+    description: 'Activate or deactivate an employee profile.',
+    inputSchema: { type: 'object', properties: { userId: { type: 'string' }, active: { type: 'boolean' } }, required: ['userId', 'active'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'users.deactivate');
+      const id = requiredUuid(args.userId, 'userId');
+      const { data, error } = await ctx.supabase.from('user_profiles').update({ is_active: args.active }).eq('id', id).select('id,email,is_active').single();
+      if (error || !data) throw new Error('User activation change was denied or the user is inaccessible');
+      return data;
+    },
+  },
+  {
+    name: 'crm_create_role',
+    description: 'Create a custom CRM role.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, hierarchyRank: { type: 'number' } }, required: ['id', 'name'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'roles.create');
+      const { data, error } = await ctx.supabase.from('roles').insert({ id: args.id, name: args.name, description: args.description || null, hierarchy_rank: args.hierarchyRank ?? null, is_canonical: false, is_active: true }).select('*').single();
+      if (error || !data) throw new Error(`Role creation failed: ${error?.message || 'record was not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_update_role',
+    description: 'Update a configurable custom CRM role.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, hierarchyRank: { type: 'number' }, isActive: { type: 'boolean' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'roles.update');
+      const changes: Record<string, unknown> = {};
+      for (const [input, column] of Object.entries({ name: 'name', description: 'description', hierarchyRank: 'hierarchy_rank', isActive: 'is_active' })) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('roles').update(changes).eq('id', args.id).eq('is_canonical', false).select('*').single();
+      if (error || !data) throw new Error('Role update was denied, protected, or inaccessible');
+      return data;
+    },
+  },
+  {
+    name: 'crm_assign_role',
+    description: 'Assign or revoke a role for an employee.',
+    inputSchema: { type: 'object', properties: { userId: { type: 'string' }, roleId: { type: 'string' }, assigned: { type: 'boolean' } }, required: ['userId', 'roleId', 'assigned'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'roles.assign');
+      const userId = requiredUuid(args.userId, 'userId');
+      if (args.assigned) {
+        const { data, error } = await ctx.supabase.from('user_roles').upsert({ user_id: userId, role_id: args.roleId, assigned_by: ctx.userId }).select('*').single();
+        if (error || !data) throw new Error(`Role assignment failed: ${error?.message || 'assignment was not saved'}`);
+        return data;
+      }
+      const { error } = await ctx.supabase.from('user_roles').delete().eq('user_id', userId).eq('role_id', args.roleId);
+      if (error) throw new Error(`Role revocation failed: ${error.message}`);
+      return { userId, roleId: args.roleId, assigned: false };
+    },
+  },
+
   // 4. ACCOUNTS & CONTACTS
   {
     name: 'crm_create_account',
