@@ -23,6 +23,7 @@ const deletableEntities: Record<string, { table: string; permission: string }> =
   task: { table: 'activities', permission: 'tasks.delete' },
   product: { table: 'crm_products', permission: 'products.delete' },
   quote: { table: 'crm_quotes', permission: 'quotes.delete' },
+  report: { table: 'crm_custom_reports', permission: 'reports.manage' },
   call: { table: 'activities', permission: 'calls.delete' },
   meeting: { table: 'activities', permission: 'meetings.delete' },
 };
@@ -1031,6 +1032,18 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_export_products',
+    description: 'Export visible product catalog rows.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 500 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'products.export');
+      requirePermission(ctx, 'products.view');
+      const { data, error } = await ctx.supabase.from('crm_products').select('id,name,sku,description,category,type,unit_of_measure,default_price,currency,tax_category,tax_rate,is_active,created_at,updated_at').limit(boundedLimit(args.limit, 250, 500));
+      if (error) throw new Error(`Product export failed: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
     name: 'crm_list_quotes',
     description: 'List quotations visible under the authenticated user permissions.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
@@ -1072,6 +1085,18 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_export_quotes',
+    description: 'Export visible quotation rows.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 500 } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'quotes.export');
+      requirePermission(ctx, 'quotes.view');
+      const { data, error } = await ctx.supabase.from('crm_quotes').select('id,quote_number,opportunity_id,account_id,contact_id,owner_id,subject,status,issue_date,valid_until,currency,subtotal,discount_total,tax_total,grand_total,created_at,updated_at').limit(boundedLimit(args.limit, 250, 500));
+      if (error) throw new Error(`Quote export failed: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
     name: 'crm_list_reports',
     description: 'List shared or personally owned custom report definitions visible to the authenticated user.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
@@ -1098,6 +1123,33 @@ export const crmTools: ToolDefinition[] = [
       if (args.config !== undefined && (typeof args.config !== 'object' || Array.isArray(args.config) || args.config === null)) throw new Error('config must be an object');
       const { data, error } = await ctx.supabase.rpc('execute_custom_report', { p_report_id: reportId, p_config: args.config || null });
       if (error) throw new Error(`Report execution failed: ${error.message}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_create_report',
+    description: 'Create a custom report definition.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' }, primaryModule: { type: 'string' }, selectedColumns: { type: 'array' }, filters: { type: 'array' }, sortField: { type: 'string' }, sortDirection: { type: 'string', enum: ['asc', 'desc'] }, groupByField: { type: 'string' }, aggregations: { type: 'array' }, chartType: { type: 'string' }, isShared: { type: 'boolean' } }, required: ['name', 'primaryModule'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'reports.manage');
+      const { data, error } = await ctx.supabase.from('crm_custom_reports').insert({ name: args.name, description: args.description || null, primary_module: args.primaryModule, selected_columns: args.selectedColumns || [], filters: args.filters || [], sort_field: args.sortField || 'created_at', sort_direction: args.sortDirection || 'desc', group_by_field: args.groupByField || null, aggregations: args.aggregations || [], chart_type: args.chartType || 'table', is_shared: args.isShared === true, created_by_id: ctx.userId }).select('*').single();
+      if (error || !data) throw new Error(`Report creation failed: ${error?.message || 'record was not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_update_report',
+    description: 'Update an owned or administratively managed custom report definition.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, selectedColumns: { type: 'array' }, filters: { type: 'array' }, sortField: { type: 'string' }, sortDirection: { type: 'string', enum: ['asc', 'desc'] }, groupByField: { type: 'string' }, aggregations: { type: 'array' }, chartType: { type: 'string' }, isShared: { type: 'boolean' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'reports.manage');
+      const id = requiredUuid(args.id, 'id');
+      const fields: Record<string, string> = { name: 'name', description: 'description', selectedColumns: 'selected_columns', filters: 'filters', sortField: 'sort_field', sortDirection: 'sort_direction', groupByField: 'group_by_field', aggregations: 'aggregations', chartType: 'chart_type', isShared: 'is_shared' };
+      const changes: Record<string, unknown> = {};
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('crm_custom_reports').update(changes).eq('id', id).select('*').single();
+      if (error || !data) throw new Error('Report update was denied or the report is inaccessible');
       return data;
     },
   },
@@ -1230,7 +1282,7 @@ export const crmTools: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting'], description: 'Type of record to delete' },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting', 'report'], description: 'Type of record to delete' },
         recordId: { type: 'string', description: 'UUID of the record to delete' },
       },
       required: ['entityType', 'recordId'],
@@ -1273,7 +1325,7 @@ export const crmTools: ToolDefinition[] = [
       type: 'object',
       properties: {
         confirmationToken: { type: 'string', description: 'One-time confirmation token from crm_prepare_delete_record' },
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting'] },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote', 'call', 'meeting', 'report'] },
         recordId: { type: 'string', description: 'UUID of record' },
       },
       required: ['confirmationToken', 'entityType', 'recordId'],
