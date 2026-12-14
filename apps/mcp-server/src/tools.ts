@@ -116,6 +116,22 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_get_holiday_schema',
+    description: 'Return the exact holiday definition structure required by crm_save_holiday.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => { requirePermission(ctx, 'holidays.view'); return { requiredFields: ['name', 'start_date', 'end_date', 'all_users', 'is_recurring', 'frequency', 'recurs_every_weeks', 'weekly_days', 'monthly_repeat_type', 'monthly_day_of_month', 'monthly_interval', 'monthly_day_of_week', 'monthly_week_of_month', 'yearly_repeat_type', 'yearly_week_of_month', 'yearly_day_of_month', 'yearly_day_of_week', 'yearly_month'], dateFormat: 'ISO-8601 timestamp with timezone, for example 2099-12-14T00:00:00Z', userIds: 'Use [] when all_users=true; otherwise provide accessible user UUIDs.', example: { name: 'MCP test holiday', start_date: '2099-12-14T00:00:00Z', end_date: '2099-12-14T23:59:59Z', all_users: true, is_recurring: false, frequency: null, recurs_every_weeks: null, weekly_days: [], monthly_repeat_type: null, monthly_day_of_month: null, monthly_interval: null, monthly_day_of_week: null, monthly_week_of_month: null, yearly_repeat_type: null, yearly_week_of_month: null, yearly_day_of_month: null, yearly_day_of_week: null, yearly_month: null }, limits: { maxUsers: 200 } }; },
+  },
+  {
+    name: 'crm_get_shift_schema',
+    description: 'Return the exact shift definition structure required by crm_save_shift.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => {
+      requirePermission(ctx, 'business_hours.view');
+      const block = { days: ['mon', 'tue', 'wed', 'thu', 'fri'], mode: 'same', per_day: { mon: { start: '09:00', end: '17:00' }, tue: { start: '09:00', end: '17:00' }, wed: { start: '09:00', end: '17:00' }, thu: { start: '09:00', end: '17:00' }, fri: { start: '09:00', end: '17:00' }, sat: { start: null, end: null }, sun: { start: null, end: null } } };
+      return { requiredFields: ['name', 'time_zone', 'is_active', 'main', 'break1', 'break2'], timeZone: 'IANA timezone, for example Asia/Karachi', main: block, breaks: 'break1 and break2 use the same block shape; use mode none for an unused break.', example: { name: 'MCP test shift', time_zone: 'Asia/Karachi', is_active: false, main: block, break1: block, break2: { ...block, mode: 'none' } } };
+    },
+  },
+  {
     name: 'crm_get_import_mapping_schema',
     description: 'Return the allowed lead-import target fields, match fields, and mapping format before preparing an import.',
     inputSchema: { type: 'object', properties: {} },
@@ -1399,7 +1415,7 @@ export const crmTools: ToolDefinition[] = [
   {
     name: 'crm_create_department',
     description: 'Create a CRM department.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string' }, description: { type: 'string' } }, required: ['name'] },
+    inputSchema: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 50 }, description: { type: 'string' } }, required: ['name'] },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'departments.create');
       const { data, error } = await ctx.supabase.rpc('save_department', { p_id: null, p_name: args.name, p_description: args.description || null });
@@ -1410,7 +1426,7 @@ export const crmTools: ToolDefinition[] = [
   {
     name: 'crm_update_department',
     description: 'Update a CRM department.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' } }, required: ['id', 'name'] },
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string', minLength: 1, maxLength: 50 }, description: { type: 'string' } }, required: ['id', 'name'] },
     handler: async (args, ctx) => {
       requirePermission(ctx, 'departments.update');
       const id = requiredUuid(args.id, 'id');
@@ -1484,7 +1500,7 @@ export const crmTools: ToolDefinition[] = [
       const fields: Record<string, string> = { firstName: 'first_name', lastName: 'last_name', accountId: 'account_id', email: 'email', title: 'title', contactNumber: 'contact_number' };
       for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = input === 'accountId' ? requiredUuid(args[input], 'accountId') : args[input];
       if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
-      const { data, error } = await ctx.supabase.from('contacts').update(changes).eq('id', id).select('*').single();
+      const { data, error } = await ctx.supabase.from('contacts').update(changes).eq('id', id).select('id,account_id,first_name,last_name,title,email,contact_number,secondary_contact_number,contact_owner_id,created_at,updated_at,parent_contact_id,is_primary').single();
       if (error || !data) throw new Error('Contact update was denied or the contact is inaccessible');
       return maskSensitiveFields(data, ctx.primaryRole);
     },
