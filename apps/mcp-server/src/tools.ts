@@ -116,6 +116,43 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_notifications',
+    description: 'List notifications received by the authenticated CRM user.',
+    inputSchema: { type: 'object', properties: { unreadOnly: { type: 'boolean' }, limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'notifications.view');
+      const limit = boundedLimit(args.limit, 50, 100);
+      let query = ctx.supabase.from('crm_notifications').select('id,title,message,url,category,read,read_at,created_at,sender_id').eq('user_id', ctx.userId).order('created_at', { ascending: false }).limit(limit);
+      if (args.unreadOnly === true) query = query.eq('read', false);
+      const { data, error } = await query;
+      if (error) throw new Error(`Notifications could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_mark_notification_read',
+    description: 'Mark one received notification as read.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'notifications.update');
+      const id = requiredUuid(args.id, 'id');
+      const { data, error } = await ctx.supabase.from('crm_notifications').update({ read: true, read_at: new Date().toISOString() }).eq('id', id).eq('user_id', ctx.userId).select('id,read,read_at').single();
+      if (error || !data) throw new Error(`Notification update failed: ${error?.message || 'notification unavailable'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_mark_all_notifications_read',
+    description: 'Mark all unread notifications for the authenticated user as read.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => {
+      requirePermission(ctx, 'notifications.update');
+      const { data, error } = await ctx.supabase.rpc('mark_all_notifications_read');
+      if (error) throw new Error(`Notifications could not be marked read: ${error.message}`);
+      return { updated: Number(data) || 0 };
+    },
+  },
+  {
     name: 'crm_list_login_history',
     description: 'List authorized sign-in and sign-out events for the current user, bounded to 100 records.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number' }, userId: { type: 'string' } } },

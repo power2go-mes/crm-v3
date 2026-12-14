@@ -40,6 +40,7 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_list_recycle_bin: 'recycle_bin.view', crm_restore_recycle_item: 'recycle_bin.restore', crm_purge_recycle_item: 'recycle_bin.delete',
     crm_list_export_history: 'exports.view',
     crm_list_login_history: 'login_history.view_own',
+    crm_list_notifications: 'notifications.view', crm_mark_notification_read: 'notifications.update', crm_mark_all_notifications_read: 'notifications.update',
     crm_save_business_hours: 'business_hours.update', crm_save_holiday: 'holidays.update', crm_link_business_holidays: 'business_hours.update',
     crm_save_shift: 'business_hours.update', crm_delete_holiday: 'holidays.delete', crm_delete_shift: 'business_hours.delete',
     crm_update_role_permissions: 'roles.update',
