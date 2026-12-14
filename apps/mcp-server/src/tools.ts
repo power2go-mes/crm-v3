@@ -116,6 +116,21 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_get_export_download_urls',
+    description: 'Return short-lived signed download URLs for completed owned lead-export CSV parts.',
+    inputSchema: { type: 'object', properties: { jobId: { type: 'string' }, expiresInSeconds: { type: 'number' } }, required: ['jobId'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'exports.view'); requirePermission(ctx, 'leads.view'); requirePermission(ctx, 'leads.export');
+      const id = requiredUuid(args.jobId, 'jobId'); const expires = boundedLimit(args.expiresInSeconds, 300, 900);
+      const { data: job, error } = await ctx.supabase.from('crm_export_jobs').select('id,user_id,status,part_count').eq('id', id).eq('user_id', ctx.userId).single();
+      if (error || !job) throw new Error(`Export job unavailable: ${error?.message || 'not found'}`);
+      if (job.status !== 'completed') throw new Error(`Export is not ready for download; current status is ${job.status}`);
+      const urls: Array<{ part: number; url: string }> = [];
+      for (let part = 0; part < job.part_count; part += 1) { const path = `${ctx.userId}/${id}/parts/${String(part).padStart(6, '0')}.csv`; const { data, error: urlError } = await ctx.supabase.storage.from('crm-export-jobs').createSignedUrl(path, expires); if (urlError || !data?.signedUrl) throw new Error(`Export part ${part} could not be signed`); urls.push({ part, url: data.signedUrl }); }
+      return { jobId: id, expiresInSeconds: expires, parts: urls };
+    },
+  },
+  {
     name: 'crm_create_lead_export_job',
     description: 'Create a resumable background lead export job using authorized columns.',
     inputSchema: { type: 'object', properties: { columns: { type: 'array', items: { type: 'string', enum: ['title', 'first_name', 'last_name', 'email', 'phone', 'company_name', 'status', 'lead_source', 'industry', 'annual_revenue', 'no_of_employees', 'country', 'state', 'city', 'zip_code', 'fax', 'requirements'] }, minItems: 1, maxItems: 50 }, timeZone: { type: 'string', maxLength: 100 } }, required: ['columns'] },
