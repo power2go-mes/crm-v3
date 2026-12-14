@@ -44,6 +44,7 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_send_notification: 'notifications.create',
     crm_list_price_books: 'price_books.view', crm_save_price_book: 'price_books.manage', crm_save_price_book_entry: 'price_books.manage',
     crm_create_email_draft: 'email.manage',
+    crm_list_workflow_rules: 'automation.view', crm_save_workflow_rule: 'automation.manage', crm_toggle_workflow_rule: 'automation.manage', crm_delete_workflow_rule: 'automation.manage', crm_list_workflow_logs: 'automation.view',
     crm_save_business_hours: 'business_hours.update', crm_save_holiday: 'holidays.update', crm_link_business_holidays: 'business_hours.update',
     crm_save_shift: 'business_hours.update', crm_delete_holiday: 'holidays.delete', crm_delete_shift: 'business_hours.delete',
     crm_update_role_permissions: 'roles.update',

@@ -116,6 +116,47 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_workflow_rules',
+    description: 'List workflow automation rules visible to the authenticated user.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'automation.view'); const limit = boundedLimit(args.limit, 100, 100);
+      const { data, error } = await ctx.supabase.from('crm_workflow_rules').select('*').order('priority').order('created_at', { ascending: false }).limit(limit);
+      if (error) throw new Error(`Workflow rules could not be loaded: ${error.message}`); return data || [];
+    },
+  },
+  {
+    name: 'crm_save_workflow_rule',
+    description: 'Create or update an automation workflow rule using validated trigger and bounded condition/action JSON.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, triggerEvent: { type: 'string' }, conditions: { type: 'array', maxItems: 20 }, actions: { type: 'array', maxItems: 20 }, priority: { type: 'number' }, isActive: { type: 'boolean' } }, required: ['name', 'triggerEvent', 'conditions', 'actions'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'automation.manage');
+      const triggers = ['opportunity_created', 'opportunity_stage_changed', 'opportunity_closed_won', 'opportunity_closed_lost', 'task_overdue', 'meeting_scheduled', 'quotation_status_changed', 'record_assigned'];
+      if (typeof args.name !== 'string' || !args.name.trim() || args.name.length > 255 || !triggers.includes(args.triggerEvent) || !Array.isArray(args.conditions) || args.conditions.length > 20 || !Array.isArray(args.actions) || args.actions.length > 20) throw new Error('Invalid workflow rule');
+      const row = { name: args.name.trim(), description: args.description || null, trigger_event: args.triggerEvent, conditions: args.conditions, actions: args.actions, priority: Number.isInteger(args.priority) ? args.priority : 1, is_active: args.isActive !== false, updated_at: new Date().toISOString() };
+      const query = args.id ? ctx.supabase.from('crm_workflow_rules').update(row).eq('id', requiredUuid(args.id, 'id')) : ctx.supabase.from('crm_workflow_rules').insert({ ...row, created_by_id: ctx.userId });
+      const { data, error } = await query.select('*').single(); if (error || !data) throw new Error(`Workflow rule save failed: ${error?.message || 'not saved'}`); return data;
+    },
+  },
+  {
+    name: 'crm_toggle_workflow_rule',
+    description: 'Enable or disable an automation workflow rule.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, active: { type: 'boolean' } }, required: ['id', 'active'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'automation.manage'); const id = requiredUuid(args.id, 'id'); const { data, error } = await ctx.supabase.from('crm_workflow_rules').update({ is_active: args.active, updated_at: new Date().toISOString() }).eq('id', id).select('id,is_active').single(); if (error || !data) throw new Error(`Workflow toggle failed: ${error?.message || 'rule unavailable'}`); return data; },
+  },
+  {
+    name: 'crm_delete_workflow_rule',
+    description: 'Delete an automation workflow rule after explicit confirmation.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'confirmed'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'automation.manage'); if (args.confirmed !== true) return { confirmationRequired: true }; const id = requiredUuid(args.id, 'id'); const { data, error } = await ctx.supabase.from('crm_workflow_rules').delete().eq('id', id).select('id').single(); if (error || !data) throw new Error(`Workflow deletion failed: ${error?.message || 'rule unavailable'}`); return { deleted: true, id }; },
+  },
+  {
+    name: 'crm_list_workflow_logs',
+    description: 'List recent workflow execution logs.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => { requirePermission(ctx, 'automation.view'); const limit = boundedLimit(args.limit, 100, 100); const { data, error } = await ctx.supabase.from('crm_workflow_logs').select('*').order('executed_at', { ascending: false }).limit(limit); if (error) throw new Error(`Workflow logs could not be loaded: ${error.message}`); return data || []; },
+  },
+  {
     name: 'crm_create_email_draft',
     description: 'Create an email draft linked to an authorized CRM record. Sending requires the configured server-side mailbox dispatch path.',
     inputSchema: { type: 'object', properties: { relatedToType: { type: 'string', enum: ['account', 'contact', 'opportunity', 'lead'] }, relatedToId: { type: 'string' }, recipientEmail: { type: 'string' }, recipientName: { type: 'string' }, ccEmails: { type: 'array', items: { type: 'string' }, maxItems: 20 }, bccEmails: { type: 'array', items: { type: 'string' }, maxItems: 20 }, subject: { type: 'string' }, bodyHtml: { type: 'string' } }, required: ['relatedToType', 'relatedToId', 'recipientEmail', 'subject', 'bodyHtml'] },
