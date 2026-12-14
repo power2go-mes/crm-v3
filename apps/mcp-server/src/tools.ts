@@ -397,6 +397,36 @@ export const crmTools: ToolDefinition[] = [
     },
   },
 
+  {
+    name: 'crm_assign_lead',
+    description: 'Assign an accessible lead to yourself or a user within your reporting hierarchy.',
+    inputSchema: { type: 'object', properties: { leadId: { type: 'string' }, assignedTo: { type: 'string' } }, required: ['leadId', 'assignedTo'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'leads.assign');
+      const leadId = requiredUuid(args.leadId, 'leadId');
+      const ownerId = requiredUuid(args.assignedTo, 'assignedTo');
+      await assertAccessibleAssignee(ctx, ownerId);
+      const { data, error } = await ctx.supabase.from('leads').update({ lead_owner_id: ownerId }).eq('id', leadId).select('id,lead_owner_id').single();
+      if (error || !data) throw new Error('Lead assignment was denied or the lead is inaccessible');
+      return data;
+    },
+  },
+  {
+    name: 'crm_export_leads',
+    description: 'Export authorized lead fields as rows with field visibility enforced.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 500 }, search: { type: 'string' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'leads.export');
+      requirePermission(ctx, 'leads.view');
+      const limit = boundedLimit(args.limit, 100, 500);
+      let query = ctx.supabase.from('leads_readable').select('id,title,first_name,last_name,email,status,lead_source,industry,annual_revenue').limit(limit);
+      if (args.search !== undefined) query = query.ilike('title', `%${safeSearchTerm(args.search)}%`);
+      const { data, error } = await query.order('id', { ascending: true });
+      if (error) throw new Error(`Lead export failed: ${error.message}`);
+      return maskConfiguredLeadFields(data || [], ctx);
+    },
+  },
+
   // 4. ACCOUNTS & CONTACTS
   {
     name: 'crm_create_account',

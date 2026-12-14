@@ -3,7 +3,7 @@ import type { AuthenticatedUserContext } from './auth';
 export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): boolean {
   const permissions: Record<string, string> = {
     crm_list_leads: 'leads.view', crm_get_lead: 'leads.view', crm_create_lead: 'leads.create',
-    crm_update_lead: 'leads.update', crm_list_accounts: 'accounts.view', crm_update_account: 'accounts.update',
+    crm_update_lead: 'leads.update', crm_assign_lead: 'leads.assign', crm_export_leads: 'leads.export', crm_list_accounts: 'accounts.view', crm_update_account: 'accounts.update',
     crm_list_contacts: 'contacts.view', crm_create_contact: 'contacts.create', crm_update_contact: 'contacts.update', crm_list_opportunities: 'opportunities.view',
     crm_create_opportunity: 'opportunities.create', crm_list_my_tasks: 'tasks.view',
     crm_update_opportunity: 'opportunities.update', crm_list_users: 'users.view',
