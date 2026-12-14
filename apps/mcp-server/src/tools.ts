@@ -116,6 +116,50 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_price_books',
+    description: 'List accessible price books and their active pricing entries.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'price_books.view');
+      const limit = boundedLimit(args.limit, 50, 100);
+      const { data, error } = await ctx.supabase.from('crm_price_books').select('id,name,description,is_standard,is_active,currency,effective_from,effective_to,created_at,updated_at').order('is_standard', { ascending: false }).order('name').limit(limit);
+      if (error) throw new Error(`Price books could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
+    name: 'crm_save_price_book',
+    description: 'Create or update a price book. Standard price-book protections remain enforced by database policies.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, isStandard: { type: 'boolean' }, isActive: { type: 'boolean' }, currency: { type: 'string' }, effectiveFrom: { type: 'string' }, effectiveTo: { type: 'string' } }, required: ['name', 'currency'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'price_books.manage');
+      const fields: Record<string, unknown> = { name: args.name, description: args.description || null, is_standard: args.isStandard === true, is_active: args.isActive !== false, currency: args.currency, effective_from: args.effectiveFrom || null, effective_to: args.effectiveTo || null, updated_at: new Date().toISOString() };
+      if (typeof args.name !== 'string' || !args.name.trim() || args.name.length > 255 || typeof args.currency !== 'string' || !/^[A-Za-z]{3}$/.test(args.currency)) throw new Error('Invalid price-book name or currency');
+      if (args.id) {
+        const { data, error } = await ctx.supabase.from('crm_price_books').update(fields).eq('id', requiredUuid(args.id, 'id')).select('*').single();
+        if (error || !data) throw new Error(`Price book update failed: ${error?.message || 'book unavailable'}`);
+        return data;
+      }
+      const { data, error } = await ctx.supabase.from('crm_price_books').insert({ ...fields, created_by_id: ctx.userId }).select('*').single();
+      if (error || !data) throw new Error(`Price book creation failed: ${error?.message || 'book was not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_save_price_book_entry',
+    description: 'Create or update a product price-book entry.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, priceBookId: { type: 'string' }, productId: { type: 'string' }, unitPrice: { type: 'number' }, currency: { type: 'string' }, isActive: { type: 'boolean' } }, required: ['priceBookId', 'productId', 'unitPrice', 'currency'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'price_books.manage');
+      const unitPrice = Number(args.unitPrice); if (!Number.isFinite(unitPrice) || unitPrice < 0 || typeof args.currency !== 'string' || !/^[A-Za-z]{3}$/.test(args.currency)) throw new Error('Invalid price-book entry values');
+      const row = { price_book_id: requiredUuid(args.priceBookId, 'priceBookId'), product_id: requiredUuid(args.productId, 'productId'), unit_price: unitPrice, currency: args.currency.toUpperCase(), is_active: args.isActive !== false, updated_at: new Date().toISOString() };
+      const query = args.id ? ctx.supabase.from('crm_price_book_entries').update(row).eq('id', requiredUuid(args.id, 'id')) : ctx.supabase.from('crm_price_book_entries').upsert(row, { onConflict: 'price_book_id, product_id, currency' });
+      const { data, error } = await query.select('*').single();
+      if (error || !data) throw new Error(`Price-book entry save failed: ${error?.message || 'entry was not saved'}`);
+      return data;
+    },
+  },
+  {
     name: 'crm_send_notification',
     description: 'Send a notification to an authorized CRM user in the caller’s reporting hierarchy.',
     inputSchema: { type: 'object', properties: { userId: { type: 'string' }, title: { type: 'string' }, message: { type: 'string' }, url: { type: 'string' }, category: { type: 'string', enum: ['general', 'lead', 'task', 'call', 'meeting', 'deal', 'system', 'campaign', 'account', 'contact'] } }, required: ['userId', 'title', 'message'] },
