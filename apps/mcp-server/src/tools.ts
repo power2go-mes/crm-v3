@@ -116,6 +116,36 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_get_mcp_version',
+    description: 'Return MCP protocol and catalog version information.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => { requirePermission(ctx, 'settings.view'); return { service: 'FINLONEXA CRM MCP', version: '3.2.0', protocolVersion: '2025-03-26', authenticatedUser: ctx.userId }; },
+  },
+  {
+    name: 'crm_health_check',
+    description: 'Check authenticated MCP-to-CRM database connectivity and permission evaluation.',
+    inputSchema: { type: 'object', properties: {} },
+    handler: async (_args, ctx) => { requirePermission(ctx, 'settings.view'); const started = Date.now(); const { data, error } = await ctx.supabase.rpc('has_effective_permission', { p_user_id: ctx.userId, p_permission_id: 'settings.view' }); if (error) throw new Error(`CRM health check failed: ${error.message}`); return { status: 'healthy', databaseAuth: data === true, latencyMs: Date.now() - started, userId: ctx.userId }; },
+  },
+  {
+    name: 'crm_get_import_job',
+    description: 'Inspect the authenticated user’s lead-import job status and result.',
+    inputSchema: { type: 'object', properties: { jobId: { type: 'string' } }, required: ['jobId'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'imports.view'); const id = requiredUuid(args.jobId, 'jobId'); const { data, error } = await ctx.supabase.from('crm_import_jobs').select('id,module,import_name,filename,status,result,configuration,created_at,completed_at').eq('id', id).single(); if (error || !data) throw new Error(`Import job unavailable: ${error?.message || 'not found'}`); return data; },
+  },
+  {
+    name: 'crm_delete_price_book_entry',
+    description: 'Delete a price-book entry after explicit confirmation.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'confirmed'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'price_books.manage'); if (args.confirmed !== true) return { confirmationRequired: true }; const id = requiredUuid(args.id, 'id'); const { data, error } = await ctx.supabase.from('crm_price_book_entries').delete().eq('id', id).select('id').single(); if (error || !data) throw new Error(`Price-book entry deletion failed: ${error?.message || 'entry unavailable'}`); return { deleted: true, id }; },
+  },
+  {
+    name: 'crm_delete_email_draft',
+    description: 'Delete an email draft owned by the authenticated user after explicit confirmation.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmed: { type: 'boolean' } }, required: ['id', 'confirmed'] },
+    handler: async (args, ctx) => { requirePermission(ctx, 'email.manage'); if (args.confirmed !== true) return { confirmationRequired: true }; const id = requiredUuid(args.id, 'id'); const { data, error } = await ctx.supabase.from('crm_emails').delete().eq('id', id).eq('user_id', ctx.userId).eq('status', 'draft').select('id').single(); if (error || !data) throw new Error(`Email draft deletion failed: ${error?.message || 'draft unavailable'}`); return { deleted: true, id }; },
+  },
+  {
     name: 'crm_get_holiday_schema',
     description: 'Return the exact holiday definition structure required by crm_save_holiday.',
     inputSchema: { type: 'object', properties: {} },
