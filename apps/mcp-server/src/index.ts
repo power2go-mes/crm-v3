@@ -56,7 +56,7 @@ function createMcpServerInstance(userCtx: AuthenticatedUserContext): Server {
   const server = new Server(
     {
       name: 'finlonexa-crm-mcp-server',
-      version: '3.0.0',
+      version: '3.1.0',
     },
     {
       capabilities: {
@@ -267,7 +267,7 @@ app.get('/health', (_req: Request, res: Response) => {
   res.json({
     status: 'ONLINE',
     service: 'FINLONEXA CRM MCP Server',
-    version: '3.0.0',
+      version: '3.1.0',
     activeSessions: activeTransports.size + activeStreamableSessions.size,
   });
 });

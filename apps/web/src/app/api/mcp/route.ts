@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
           },
           serverInfo: {
             name: 'finlonexa-crm-mcp-server',
-            version: '3.0.0',
+            version: '3.1.0',
           },
         })
       );
@@ -257,7 +257,7 @@ export async function GET() {
     {
       status: 'ONLINE',
       service: 'FINLONEXA CRM MCP Server (Vercel Edge/Serverless)',
-      version: '3.0.0',
+      version: '3.1.0',
       transport: 'Streamable HTTP',
       protocolVersion: '2025-03-26',
       supportedToolsCount: crmTools.length,
