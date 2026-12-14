@@ -116,6 +116,18 @@ async function assertAccessibleAssignee(ctx: AuthenticatedUserContext, targetUse
 export const crmTools: ToolDefinition[] = [
   // 1. IDENTITY & CAPABILITY TOOLS
   {
+    name: 'crm_list_export_history',
+    description: 'List the authenticated user’s authorized export jobs and their processing status.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'exports.view');
+      const limit = boundedLimit(args.limit, 50, 100);
+      const { data, error } = await ctx.supabase.from('crm_export_jobs').select('id,module,status,processed_rows,part_count,output_bytes,error_message,created_at,updated_at,completed_at').order('created_at', { ascending: false }).limit(limit);
+      if (error) throw new Error(`Export history could not be loaded: ${error.message}`);
+      return data || [];
+    },
+  },
+  {
     name: 'crm_list_recycle_bin',
     description: 'List soft-deleted CRM records available to the authenticated user.',
     inputSchema: { type: 'object', properties: { model: { type: 'string' }, limit: { type: 'number' } } },
