@@ -21,6 +21,8 @@ const deletableEntities: Record<string, { table: string; permission: string }> =
   contact: { table: 'contacts', permission: 'contacts.delete' },
   account: { table: 'accounts', permission: 'accounts.delete' },
   task: { table: 'activities', permission: 'tasks.delete' },
+  product: { table: 'crm_products', permission: 'products.delete' },
+  quote: { table: 'crm_quotes', permission: 'quotes.delete' },
 };
 
 function getDeletableEntity(entityType: string) {
@@ -937,6 +939,34 @@ export const crmTools: ToolDefinition[] = [
     },
   },
   {
+    name: 'crm_create_product',
+    description: 'Create a product or service in the CRM catalog.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, sku: { type: 'string' }, description: { type: 'string' }, category: { type: 'string' }, type: { type: 'string', enum: ['product', 'service', 'subscription'] }, unitOfMeasure: { type: 'string' }, defaultPrice: { type: 'number' }, currency: { type: 'string' }, taxRate: { type: 'number' } }, required: ['name', 'sku'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'products.create');
+      if (typeof args.name !== 'string' || !args.name.trim() || typeof args.sku !== 'string' || !args.sku.trim()) throw new Error('name and sku are required');
+      const { data, error } = await ctx.supabase.from('crm_products').insert({ name: args.name.trim(), sku: args.sku.trim(), description: args.description || null, category: args.category || 'General', type: args.type || 'product', unit_of_measure: args.unitOfMeasure || 'Unit', default_price: args.defaultPrice ?? 0, currency: args.currency || 'INR', tax_rate: args.taxRate ?? 0, created_by_id: ctx.userId }).select('*').single();
+      if (error || !data) throw new Error(`Product creation failed: ${error?.message || 'record was not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_update_product',
+    description: 'Update a product or service in the CRM catalog.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, sku: { type: 'string' }, description: { type: 'string' }, category: { type: 'string' }, defaultPrice: { type: 'number' }, currency: { type: 'string' }, taxRate: { type: 'number' }, isActive: { type: 'boolean' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'products.update');
+      const id = requiredUuid(args.id, 'id');
+      const fields: Record<string, string> = { name: 'name', sku: 'sku', description: 'description', category: 'category', defaultPrice: 'default_price', currency: 'currency', taxRate: 'tax_rate', isActive: 'is_active' };
+      const changes: Record<string, unknown> = {};
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('crm_products').update(changes).eq('id', id).select('*').single();
+      if (error || !data) throw new Error('Product update was denied or the product is inaccessible');
+      return data;
+    },
+  },
+  {
     name: 'crm_list_quotes',
     description: 'List quotations visible under the authenticated user permissions.',
     inputSchema: { type: 'object', properties: { limit: { type: 'number', minimum: 1, maximum: 100 } } },
@@ -945,6 +975,36 @@ export const crmTools: ToolDefinition[] = [
       const { data, error } = await ctx.supabase.from('crm_quotes').select('*').order('created_at', { ascending: false }).limit(boundedLimit(args.limit, 50, 100));
       if (error) throw new Error(`Quotes could not be loaded: ${error.message}`);
       return data || [];
+    },
+  },
+  {
+    name: 'crm_create_quote',
+    description: 'Create a draft quotation for an accessible opportunity.',
+    inputSchema: { type: 'object', properties: { opportunityId: { type: 'string' }, subject: { type: 'string' }, accountId: { type: 'string' }, contactId: { type: 'string' }, currency: { type: 'string' }, validUntil: { type: 'string' }, customerNotes: { type: 'string' } }, required: ['opportunityId', 'subject'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'quotes.create');
+      const opportunityId = requiredUuid(args.opportunityId, 'opportunityId');
+      const { data: opportunity, error: opportunityError } = await ctx.supabase.from('opportunities').select('id,account_id').eq('id', opportunityId).single();
+      if (opportunityError || !opportunity) throw new Error('Opportunity is inaccessible or unavailable');
+      const { data, error } = await ctx.supabase.from('crm_quotes').insert({ opportunity_id: opportunityId, account_id: args.accountId ? requiredUuid(args.accountId, 'accountId') : opportunity.account_id, contact_id: args.contactId ? requiredUuid(args.contactId, 'contactId') : null, owner_id: ctx.userId, subject: args.subject, currency: args.currency || 'INR', valid_until: args.validUntil || undefined, customer_notes: args.customerNotes || null }).select('*').single();
+      if (error || !data) throw new Error(`Quote creation failed: ${error?.message || 'record was not created'}`);
+      return data;
+    },
+  },
+  {
+    name: 'crm_update_quote',
+    description: 'Update an accessible draft quotation.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, subject: { type: 'string' }, status: { type: 'string', enum: ['Draft', 'Sent', 'Accepted', 'Rejected', 'Expired'] }, validUntil: { type: 'string' }, customerNotes: { type: 'string' }, internalNotes: { type: 'string' } }, required: ['id'] },
+    handler: async (args, ctx) => {
+      requirePermission(ctx, 'quotes.update');
+      const id = requiredUuid(args.id, 'id');
+      const changes: Record<string, unknown> = {};
+      const fields: Record<string, string> = { subject: 'subject', status: 'status', validUntil: 'valid_until', customerNotes: 'customer_notes', internalNotes: 'internal_notes' };
+      for (const [input, column] of Object.entries(fields)) if (args[input] !== undefined) changes[column] = args[input];
+      if (!Object.keys(changes).length) throw new Error('At least one editable field is required');
+      const { data, error } = await ctx.supabase.from('crm_quotes').update(changes).eq('id', id).select('*').single();
+      if (error || !data) throw new Error('Quote update was denied or the quote is inaccessible');
+      return data;
     },
   },
   {
@@ -1106,7 +1166,7 @@ export const crmTools: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task'], description: 'Type of record to delete' },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote'], description: 'Type of record to delete' },
         recordId: { type: 'string', description: 'UUID of the record to delete' },
       },
       required: ['entityType', 'recordId'],
@@ -1145,7 +1205,7 @@ export const crmTools: ToolDefinition[] = [
       type: 'object',
       properties: {
         confirmationToken: { type: 'string', description: 'One-time confirmation token from crm_prepare_delete_record' },
-        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task'] },
+        entityType: { type: 'string', enum: ['lead', 'opportunity', 'contact', 'account', 'task', 'product', 'quote'] },
         recordId: { type: 'string', description: 'UUID of record' },
       },
       required: ['confirmationToken', 'entityType', 'recordId'],

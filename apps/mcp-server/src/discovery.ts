@@ -27,12 +27,14 @@ export function canDiscoverTool(ctx: AuthenticatedUserContext, name: string): bo
     crm_list_meetings: 'meetings.view',
     crm_create_meeting: 'meetings.create',
     crm_list_products: 'products.view',
+    crm_create_product: 'products.create', crm_update_product: 'products.update',
     crm_list_quotes: 'quotes.view',
+    crm_create_quote: 'quotes.create', crm_update_quote: 'quotes.update',
     crm_list_reports: 'reports.view',
     crm_execute_report: 'reports.view',
   };
   if (name === 'crm_whoami' || name === 'crm_get_my_permissions') return true;
   if (name === 'crm_search_records') return ['leads.view', 'accounts.view', 'contacts.view', 'opportunities.view'].some(p => ctx.permissions.includes(p));
-  if (name === 'crm_prepare_delete_record' || name === 'crm_execute_delete_record') return ['leads.delete', 'accounts.delete', 'contacts.delete', 'opportunities.delete', 'tasks.delete'].some(p => ctx.permissions.includes(p));
+  if (name === 'crm_prepare_delete_record' || name === 'crm_execute_delete_record') return ['leads.delete', 'accounts.delete', 'contacts.delete', 'opportunities.delete', 'tasks.delete', 'products.delete', 'quotes.delete'].some(p => ctx.permissions.includes(p));
   return Boolean(permissions[name] && ctx.permissions.includes(permissions[name]));
 }
