@@ -205,6 +205,7 @@ export const ROUTE_PERMISSIONS_MAP: Record<string, string> = {
   '/settings/exports': 'exports.view',
   '/settings/login-history': 'login_history.view_team',
   '/settings': 'settings.view',
+  '/settings/about': 'settings.view',
 };
 
 // Backward-compatible alias

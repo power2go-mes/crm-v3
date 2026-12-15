@@ -34,6 +34,7 @@ import {
   Clock,
   Trash2,
   UserCheck,
+  Info,
 } from 'lucide-react';
 import Link from 'next/link';
 import { CompanySettingsModal } from '@/components/settings/company-settings-modal';
@@ -45,6 +46,7 @@ const SETTINGS_CATEGORIES = [
   {
     category: 'System & Security',
     items: [
+      { label: 'About & Versions', desc: 'Product modules, release versions, & versioning rules', href: '/settings/about', icon: Info, permission: 'settings.view' },
       { label: 'Roles & Permissions', desc: 'Granular RBAC, hierarchies, & BDO access', href: '/settings/roles', icon: Shield, permission: 'roles.view' },
       { label: 'Departments', desc: 'Business units & divisional hierarchy', href: '/settings/departments', icon: Users, permission: 'departments.view' },
       { label: 'Login History', desc: 'Active sessions & authentication events', href: '/settings/login-history', icon: History, permission: 'login_history.view_team' },
