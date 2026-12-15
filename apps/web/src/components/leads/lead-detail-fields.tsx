@@ -49,7 +49,7 @@ export function LeadDetailFields({ lead, onEdit }: { lead: LeadWithRelations; on
       ]);
       if (definitions.error || allowed.error || values.error) throw new Error('Lead field configuration is unavailable.');
       return { registered: definitions.data.map(row => row.key), allowed: metadataSchema.parse(allowed.data).fields,
-        values: z.record(z.unknown()).parse(values.data) };
+        values: z.record(z.string(), z.unknown()).parse(values.data) };
     },
   });
   const preference = preferences.data?.preferences.find(row => row.context === '' && row.url_name === 'leads_detail')?.state;

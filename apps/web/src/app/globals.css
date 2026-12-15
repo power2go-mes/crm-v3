@@ -67,19 +67,6 @@ main [class~="fixed"][class~="inset-0"] {
   margin-top: 0 !important;
 }
 
-@keyframes scroll-reveal {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
 @keyframes skeleton-sheen {
   from {
     background-position: 100% 0;
@@ -156,15 +143,6 @@ main [class~="fixed"][class~="inset-0"] {
   }
 }
 
-@supports (animation-timeline: view()) {
-  .page-transition [data-scroll-reveal] {
-    animation: scroll-reveal linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 32%;
-  }
-}
-
-
 .crm-loading-skeleton .bg-slate-100,
 .crm-loading-skeleton .bg-slate-200 {
   background-image: linear-gradient(
@@ -205,25 +183,15 @@ main [class~="fixed"][class~="inset-0"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-transition,
-  .page-transition > *,
-  .page-transition [data-scroll-reveal],
-  .crm-loading-skeleton .bg-slate-100,
-  .crm-loading-skeleton .bg-slate-200,
-  .crm-loading-spinner {
+  *,
+  *::before,
+  *::after {
     animation: none !important;
-    filter: none !important;
-    transform: none !important;
-  }
-
-  .crm-route-progress {
-    animation: none !important;
-    transform: none !important;
-  }
-
-  .page-transition button,
-  .page-transition a,
-  .crm-nav-item {
+    scroll-behavior: auto !important;
     transition: none !important;
+  }
+
+  *:hover {
+    transform: none !important;
   }
 }

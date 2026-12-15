@@ -5,7 +5,7 @@ import { importMatchFields, leadImportFields, parseImportCsv } from './csv';
 
 export const importDraftInput = z.object({
   job: z.string().uuid(), mode: z.enum(['create', 'update', 'both']),
-  mapping: z.record(z.number().int().min(0).max(49)),
+  mapping: z.record(z.string(), z.number().int().min(0).max(49)),
   match: z.array(z.enum(importMatchFields)).max(5),
 }).strict();
 export const importRunInput = importDraftInput.superRefine((value, ctx) => {

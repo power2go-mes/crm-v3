@@ -46,7 +46,7 @@ export async function validateFormSubmission(
   validateRelation: (module: string, ids: readonly string[]) => Promise<boolean>,
 ): Promise<Record<string, unknown>> {
   if (mode === 'detail') throw new Error('Detail is read only');
-  const input = z.record(z.unknown()).parse(payload);
+  const input = z.record(z.string(), z.unknown()).parse(payload);
   const result: Record<string, unknown> = {};
   for (const key of Object.keys(input)) {
     if (!fields.some(f => f.key === key && f.access === 'write')) {

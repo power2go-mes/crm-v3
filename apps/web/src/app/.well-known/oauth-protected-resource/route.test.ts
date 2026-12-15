@@ -12,6 +12,8 @@ describe('MCP protected-resource metadata', () => {
     expect(await response.json()).toEqual({
       resource: 'https://crm.example.com/api/mcp',
       authorization_servers: ['https://example.supabase.co/auth/v1'],
+      scopes_supported: ['openid', 'profile', 'email', 'offline_access'],
+      bearer_methods_supported: ['header'],
     });
   });
 

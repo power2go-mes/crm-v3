@@ -4,6 +4,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import type { CrmEmailAccount, CrmEmailTemplate, CrmEmail } from '@/types/email';
 
+export type SaveEmailAccountPayload = Pick<
+  CrmEmailAccount,
+  'provider' | 'email_address' | 'display_name' | 'smtp_host' | 'smtp_port'
+> & {
+  id?: string;
+  app_password?: string;
+};
+
 export function useEmailAccounts() {
   const supabase = createClient() as any;
   const queryClient = useQueryClient();
@@ -13,52 +21,24 @@ export function useEmailAccounts() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('crm_email_accounts')
-        .select('*')
+        .select('id,user_id,provider,email_address,display_name,is_active,is_default,auth_status,status_message,smtp_host,smtp_port,created_at,updated_at')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return data || [];
+      return (data || []) as CrmEmailAccount[];
     },
   });
 
   const saveAccountMutation = useMutation({
-    mutationFn: async (payload: Partial<CrmEmailAccount>) => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Authentication required');
-
-      let data, error;
-      if (payload.id) {
-        // Partial update for existing account
-        const res = await supabase
-          .from('crm_email_accounts')
-          .update({
-            ...payload,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', payload.id)
-          .select()
-          .single();
-        data = res.data;
-        error = res.error;
-      } else {
-        // Insert new account
-        const toInsert = {
-          ...payload,
-          user_id: user.id,
-          auth_status: payload.auth_status || 'unconfigured',
-          updated_at: new Date().toISOString(),
-        };
-        const res = await supabase
-          .from('crm_email_accounts')
-          .insert(toInsert)
-          .select()
-          .single();
-        data = res.data;
-        error = res.error;
-      }
-
-      if (error) throw error;
-      return data;
+    mutationFn: async (payload: SaveEmailAccountPayload) => {
+      const response = await fetch('/api/email/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Failed to save mailbox settings');
+      return result.account as CrmEmailAccount;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['email-accounts'] });

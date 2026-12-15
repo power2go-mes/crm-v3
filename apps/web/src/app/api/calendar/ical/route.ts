@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { escapeIcalText } from '@/lib/ical';
 
 export async function GET(req: NextRequest) {
   try {
@@ -59,9 +60,9 @@ export async function GET(req: NextRequest) {
         ? new Date(act.end_time).toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'
         : dtStart;
 
-      const summary = act.subject ? act.subject.replace(/\n/g, ' ') : 'CRM Activity';
-      const description = act.description ? act.description.replace(/\n/g, '\\n') : '';
-      const location = act.location || act.meeting_url || '';
+      const summary = escapeIcalText(act.subject || 'CRM Activity');
+      const description = escapeIcalText(act.description || '');
+      const location = escapeIcalText(act.location || act.meeting_url || '');
 
       return [
         'BEGIN:VEVENT',

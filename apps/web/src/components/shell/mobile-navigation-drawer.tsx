@@ -33,7 +33,7 @@ export function MobileNavigationDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden animate-fade-in">
+    <div className="fixed inset-0 z-50 lg:hidden animate-in fade-in duration-150">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/20 backdrop-blur-xs transition-opacity"

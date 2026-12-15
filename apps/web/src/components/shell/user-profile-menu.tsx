@@ -94,7 +94,7 @@ export function UserProfileMenu() {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-fade-in divide-y divide-slate-100">
+        <div className="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in duration-150 divide-y divide-slate-100">
           <div className="px-4 py-3">
             <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">
               Authenticated Operator

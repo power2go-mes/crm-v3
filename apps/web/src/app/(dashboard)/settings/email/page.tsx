@@ -33,7 +33,7 @@ export default function EmailSettingsPage() {
   const [activeTab, setActiveTab] = useState<'accounts' | 'templates'>('accounts');
 
   // Accounts state
-  const { accounts, saveAccount, deleteAccount, isSaving } = useEmailAccounts();
+  const { accounts, saveAccount, deleteAccount, isSaving, refetch: refetchAccounts } = useEmailAccounts();
   const [connectProvider, setConnectProvider] = useState<'google' | 'microsoft' | 'smtp' | null>(null);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
@@ -74,16 +74,15 @@ export default function EmailSettingsPage() {
     setConnectProvider(acc.provider);
     setAccountEmail(acc.email_address);
     setAccountDisplayName(acc.display_name || '');
-    setAppPassword(acc.encrypted_tokens?.app_password || '');
-    setSmtpHost(acc.encrypted_tokens?.smtp_host || (acc.provider === 'google' ? 'smtp.gmail.com' : acc.provider === 'microsoft' ? 'smtp.office365.com' : 'smtp.company.com'));
-    setSmtpPort(acc.encrypted_tokens?.smtp_port || '587');
+    setAppPassword('');
+    setSmtpHost(acc.smtp_host);
+    setSmtpPort(String(acc.smtp_port));
   };
 
   const handleOpenTestModal = (acc: CrmEmailAccount) => {
     setTestModalAccount(acc);
     setTestRecipient(acc.email_address);
-    // If the account already has a saved app password, preload it or leave blank to use the stored one
-    setTestPasswordInput(acc.encrypted_tokens?.app_password || '');
+    setTestPasswordInput('');
     setTestResult(null);
   };
 
@@ -91,24 +90,14 @@ export default function EmailSettingsPage() {
     e.preventDefault();
     if (!connectProvider || !accountEmail.trim()) return;
 
-    const isConfigured = Boolean(appPassword.trim() || connectProvider === 'smtp');
-    const authStatus = isConfigured ? 'connected' : 'unconfigured';
-    const msg = isConfigured
-      ? `Connected via ${connectProvider.toUpperCase()} Mail Protocol (Direct Credentials Active)`
-      : 'Credentials pending configuration.';
-
     await saveAccount({
       ...(editingAccountId ? { id: editingAccountId } : {}),
       provider: connectProvider,
       email_address: accountEmail.trim(),
       display_name: accountDisplayName.trim() || null,
-      auth_status: authStatus,
-      status_message: msg,
-      encrypted_tokens: {
-        app_password: appPassword.trim(),
-        smtp_host: smtpHost.trim(),
-        smtp_port: smtpPort.trim(),
-      },
+      smtp_host: smtpHost.trim(),
+      smtp_port: Number(smtpPort),
+      ...(appPassword.trim() ? { app_password: appPassword.trim() } : {}),
     });
 
     setConnectProvider(null);
@@ -122,9 +111,7 @@ export default function EmailSettingsPage() {
     e.preventDefault();
     if (!testModalAccount) return;
 
-    // Use password from input if entered, otherwise fallback to stored encrypted_tokens
-    const finalPassword = testPasswordInput.trim() || testModalAccount.encrypted_tokens?.app_password;
-    if (!finalPassword) {
+    if (!testPasswordInput.trim() && testModalAccount.auth_status !== 'connected') {
       setTestResult({ success: false, message: 'Please enter an App Password to test.' });
       return;
     }
@@ -137,11 +124,8 @@ export default function EmailSettingsPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email_address: testModalAccount.email_address,
-          app_password: finalPassword,
-          provider: testModalAccount.provider,
-          smtp_host: testModalAccount.encrypted_tokens?.smtp_host,
-          smtp_port: testModalAccount.encrypted_tokens?.smtp_port,
+          account_id: testModalAccount.id,
+          ...(testPasswordInput.trim() ? { app_password: testPasswordInput.trim() } : {}),
           test_recipient: testRecipient.trim(),
         }),
       });
@@ -151,18 +135,8 @@ export default function EmailSettingsPage() {
         setTestResult({ success: false, message: data.error || 'Failed to send test email.' });
       } else {
         setTestResult({ success: true, message: data.message || `Test email successfully sent to ${testRecipient}!` });
-        // Update account status to connected
-        await saveAccount({
-          id: testModalAccount.id,
-          provider: testModalAccount.provider,
-          email_address: testModalAccount.email_address,
-          auth_status: 'connected',
-          status_message: 'Verified via live test email.',
-          encrypted_tokens: {
-            ...testModalAccount.encrypted_tokens,
-            app_password: finalPassword,
-          },
-        });
+        setTestModalAccount({ ...testModalAccount, auth_status: 'connected' });
+        await refetchAccounts();
       }
     } catch (err: any) {
       setTestResult({ success: false, message: err.message || 'Network error occurred while sending test email.' });
@@ -509,7 +483,7 @@ export default function EmailSettingsPage() {
                   </label>
                   <input
                     type="password"
-                    required
+                    required={!editingAccountId}
                     value={appPassword}
                     onChange={(e) => setAppPassword(e.target.value)}
                     placeholder="e.g. 16-character Google App Password (abcd efgh ijkl mnop)"
@@ -559,6 +533,9 @@ export default function EmailSettingsPage() {
                     />
                   </div>
                 </div>
+                <p className="text-[11px] text-slate-500">
+                  SMTP destinations are restricted by the server allowlist. Custom relay hostnames must be approved by your administrator.
+                </p>
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                   <button
@@ -644,7 +621,7 @@ export default function EmailSettingsPage() {
                     <label className="block font-semibold text-slate-700 uppercase tracking-wider">
                       App Password / Password
                     </label>
-                    {testModalAccount.encrypted_tokens?.app_password && (
+                    {testModalAccount.auth_status === 'connected' && (
                       <span className="text-[10px] text-[#4361ee] font-semibold flex items-center gap-1">
                         <Check className="h-3 w-3" /> Stored Credential Ready
                       </span>
@@ -654,12 +631,12 @@ export default function EmailSettingsPage() {
                     type="password"
                     value={testPasswordInput}
                     onChange={(e) => setTestPasswordInput(e.target.value)}
-                    placeholder={testModalAccount.encrypted_tokens?.app_password ? "Using stored password (type to override)" : "Enter your App Password to test"}
+                    placeholder={testModalAccount.auth_status === 'connected' ? 'Leave blank to use saved credentials' : 'Enter your App Password to test'}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#4361ee]"
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
-                    {testModalAccount.encrypted_tokens?.app_password
-                      ? 'Your saved password is automatically used. You only need to type here if you want to test a new password.'
+                    {testModalAccount.auth_status === 'connected'
+                      ? 'The saved credential stays on the server. Enter a new password only to replace it after a successful test.'
                       : 'Enter your 16-character Google App Password or relay secret to test.'}
                   </p>
                 </div>

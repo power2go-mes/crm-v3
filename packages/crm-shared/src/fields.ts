@@ -5,7 +5,7 @@ export const fieldKey = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
 export const fieldType = z.enum([
   'small_text', 'large_text', 'number', 'choice', 'single_choice', 'date', 'datetime',
 ]);
-export const fieldDefinition = z.object({
+export const fieldDefinitionBase = z.object({
   id: z.string().uuid(),
   module: moduleKey,
   key: fieldKey,
@@ -14,7 +14,8 @@ export const fieldDefinition = z.object({
   required: z.boolean().default(false),
   order: z.number().int().nonnegative().default(0),
   choices: z.array(z.string().trim().min(1).max(255)).max(200).default([]),
-}).strict().superRefine((f, ctx) => {
+}).strict();
+export const fieldDefinition = fieldDefinitionBase.superRefine((f, ctx) => {
   if (new Set(f.choices).size !== f.choices.length) {
     ctx.addIssue({ code: 'custom', path: ['choices'], message: 'Duplicate choices' });
   }
@@ -59,7 +60,7 @@ export function validateCustomValues(
   definitions: readonly CustomField[], payload: unknown,
   access: Readonly<Record<string, FieldAccess>>, mode: 'create' | 'edit' | 'duplicate',
 ) {
-  const input = z.record(z.unknown()).parse(payload);
+  const input = z.record(z.string(), z.unknown()).parse(payload);
   const known = new Map(definitions.map(d => [d.key, fieldDefinition.parse(d)]));
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {

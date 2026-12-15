@@ -918,6 +918,125 @@ export interface Database {
         };
         Relationships: [];
       };
+      crm_email_accounts: {
+        Row: {
+          id: string;
+          user_id: string;
+          provider: 'google' | 'microsoft' | 'smtp';
+          email_address: string;
+          display_name: string | null;
+          is_active: boolean;
+          is_default: boolean;
+          auth_status: string;
+          status_message: string | null;
+          encrypted_tokens: Json | null;
+          smtp_host: string;
+          smtp_port: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          provider: 'google' | 'microsoft' | 'smtp';
+          email_address: string;
+          display_name?: string | null;
+          is_active?: boolean;
+          is_default?: boolean;
+          auth_status?: string;
+          status_message?: string | null;
+          encrypted_tokens?: Json | null;
+          smtp_host?: string;
+          smtp_port?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          provider?: 'google' | 'microsoft' | 'smtp';
+          email_address?: string;
+          display_name?: string | null;
+          is_active?: boolean;
+          is_default?: boolean;
+          auth_status?: string;
+          status_message?: string | null;
+          smtp_host?: string;
+          smtp_port?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      crm_email_account_secrets: {
+        Row: {
+          account_id: string;
+          user_id: string;
+          encrypted_credentials: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          account_id: string;
+          user_id: string;
+          encrypted_credentials: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          encrypted_credentials?: Json;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      crm_emails: {
+        Row: {
+          id: string;
+          user_id: string;
+          related_to_type: 'account' | 'contact' | 'opportunity' | 'lead';
+          related_to_id: string;
+          recipient_email: string;
+          recipient_name: string | null;
+          cc_emails: string[] | null;
+          bcc_emails: string[] | null;
+          subject: string;
+          body_html: string;
+          template_id: string | null;
+          status: string;
+          error_message: string | null;
+          provider: string | null;
+          sent_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          related_to_type: 'account' | 'contact' | 'opportunity' | 'lead';
+          related_to_id: string;
+          recipient_email: string;
+          recipient_name?: string | null;
+          cc_emails?: string[] | null;
+          bcc_emails?: string[] | null;
+          subject: string;
+          body_html: string;
+          template_id?: string | null;
+          status?: string;
+          error_message?: string | null;
+          provider?: string | null;
+          sent_at?: string | null;
+        };
+        Update: {
+          recipient_email?: string;
+          recipient_name?: string | null;
+          cc_emails?: string[] | null;
+          bcc_emails?: string[] | null;
+          subject?: string;
+          body_html?: string;
+          status?: string;
+          error_message?: string | null;
+          sent_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

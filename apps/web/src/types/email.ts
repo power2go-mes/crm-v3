@@ -13,7 +13,8 @@ export interface CrmEmailAccount {
   is_default: boolean;
   auth_status: EmailAuthStatus;
   status_message: string | null;
-  encrypted_tokens?: any;
+  smtp_host: string;
+  smtp_port: number;
   created_at: string;
   updated_at: string;
 }

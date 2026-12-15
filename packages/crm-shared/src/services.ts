@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fieldDefinition, moduleKey, validateCustomValues, type FieldAccess } from './fields';
+import { fieldDefinition, fieldDefinitionBase, moduleKey, validateCustomValues, type FieldAccess } from './fields';
 import { layoutSchema } from './forms';
 import { queryStateSchema, validateQueryState, type FilterField } from './views';
 
@@ -15,7 +15,7 @@ export class SharedServiceError extends Error {
   }
 }
 const metadataSchema = z.object({
-  fields: z.array(fieldDefinition.innerType().extend({
+  fields: z.array(fieldDefinitionBase.extend({
     is_custom: z.boolean(), relaxable: z.boolean(),
     access: z.enum(['hidden', 'readonly', 'write']),
   }).strict()),
@@ -43,7 +43,7 @@ export function createSharedServices(transport: SharedTransport) {
   return {
     metadata,
     async values(module: string, id: string) {
-      return z.record(z.unknown()).parse(await rpc('values', { m: moduleKey.parse(module), rid: recordId.parse(id) }));
+      return z.record(z.string(), z.unknown()).parse(await rpc('values', { m: moduleKey.parse(module), rid: recordId.parse(id) }));
     },
     async saveValues(module: string, id: string, payload: unknown, mode: 'create' | 'edit' | 'duplicate') {
       const data = await metadata(module);
@@ -65,14 +65,14 @@ export function createSharedServices(transport: SharedTransport) {
     },
     async configureForm(module: string, layout: unknown, requirements: unknown) {
       await rpc('configure_form', { m: moduleKey.parse(module), layout: layoutSchema.parse(layout),
-        requirements: z.record(z.boolean()).parse(requirements) });
+        requirements: z.record(z.string(), z.boolean()).parse(requirements) });
     },
     async personalization(module: string) {
       const result = z.object({
         views: z.array(z.object({ id: z.string().uuid(), user_id: z.string().uuid(),
           module: moduleKey, name: z.string(), is_public: z.boolean(), state: queryStateSchema })),
         preferences: z.array(z.object({ module: moduleKey, context: z.string(), url_name: z.string(),
-          state: z.record(z.unknown()) })),
+          state: z.record(z.string(), z.unknown()) })),
         recent: z.array(z.object({ record_id: recordId, viewed_at: z.string() })),
       }).parse(await rpc('personalization', { m: moduleKey.parse(module) }));
       // Loading configuration does not authorize it: revalidate against CURRENT field permissions before use.
