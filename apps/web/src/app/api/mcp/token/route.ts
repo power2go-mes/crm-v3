@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import type { Database } from '@finlonexa/database';
 import { getClientEnv } from '@/lib/env';
-import { authenticateMcpRequest, getMcpSessionTokenExpiry, mintMcpSessionToken } from '@finlonexa/mcp-server/auth';
+import { authenticateMcpRequest, getMcpSessionTokenExpiry, mintMcpSessionToken, mintMcpRefreshToken } from '@finlonexa/mcp-server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,11 +51,15 @@ export async function POST(req: NextRequest) {
       verifiedUser.email,
       session.access_token
     );
+    const mcpRefreshToken = session.refresh_token
+      ? mintMcpRefreshToken(verifiedUser.userId, session.refresh_token)
+      : undefined;
     const expiresAt = getMcpSessionTokenExpiry(mcpToken).toISOString();
 
     return NextResponse.json({
       success: true,
       token: mcpToken,
+      ...(mcpRefreshToken ? { refreshToken: mcpRefreshToken } : {}),
       tokenType: 'Bearer',
       expiresAt,
       user: {

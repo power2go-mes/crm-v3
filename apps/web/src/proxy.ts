@@ -2,7 +2,10 @@ import { type NextRequest } from 'next/server';
 import { updateSession } from './lib/supabase/middleware';
 
 export async function proxy(request: NextRequest) {
-  return await updateSession(request);
+  const started = performance.now();
+  const response = await updateSession(request);
+  response.headers.set('Server-Timing', `proxy;dur=${Math.round((performance.now() - started) * 100) / 100}`);
+  return response;
 }
 
 export const config = {

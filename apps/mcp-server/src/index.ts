@@ -8,7 +8,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { authenticateMcpRequest, getMcpJwtSecret, mintMcpSessionToken, AuthenticatedUserContext } from './auth';
+import { authenticateMcpRequest, getMcpJwtSecret, mintMcpSessionToken, mintMcpRefreshToken, refreshMcpSession, AuthenticatedUserContext } from './auth';
 import { crmTools } from './tools';
 import { canDiscoverTool } from './discovery';
 export { canDiscoverTool } from './discovery';
@@ -16,6 +16,16 @@ import { checkRateLimit, recordAudit } from './guardrails';
 
 const app = express();
 app.use(express.json({ limit: '64kb' }));
+app.use((req: Request, res: Response, next) => {
+  const started = process.hrtime.bigint();
+  res.on('finish', () => {
+    if (process.env.MCP_PERF_LOG !== 'false') {
+      const durationMs = Number(process.hrtime.bigint() - started) / 1_000_000;
+      console.log(JSON.stringify({ type: 'mcp_request', method: req.method, path: req.path, status: res.statusCode, durationMs: Math.round(durationMs * 100) / 100 }));
+    }
+  });
+  next();
+});
 
 const allowedOrigins = new Set([
   'http://127.0.0.1:3000', 'http://localhost:3000',
@@ -339,7 +349,7 @@ app.delete('/mcp', async (req: Request, res: Response) => {
  * Allows an AI Agent or MCP Client to exchange validated Supabase credentials for an audience-bound MCP token
  */
 app.post('/auth/token', async (req: Request, res: Response) => {
-  const { access_token } = req.body ?? {};
+  const { access_token, refresh_token } = req.body ?? {};
   if (typeof access_token !== 'string' || !access_token.trim() || access_token.length > 8192) {
     return res.status(400).json({ error: 'A valid CRM user access_token is required.' });
   }
@@ -351,6 +361,7 @@ app.post('/auth/token', async (req: Request, res: Response) => {
   try {
     const userCtx = await authenticateMcpRequest(`Bearer ${access_token}`);
     const mcpToken = mintMcpSessionToken(userCtx.userId, userCtx.email, access_token);
+    const mcpRefreshToken = typeof refresh_token === 'string' && refresh_token.trim() ? mintMcpRefreshToken(userCtx.userId, refresh_token.trim()) : undefined;
     const claims = jwt.decode(mcpToken);
     const expiresIn = claims && typeof claims !== 'string' && typeof claims.exp === 'number'
       ? Math.max(0, claims.exp - Math.floor(Date.now() / 1000)) : 0;
@@ -358,6 +369,7 @@ app.post('/auth/token', async (req: Request, res: Response) => {
     res.json({
       token_type: 'Bearer',
       access_token: mcpToken,
+      ...(mcpRefreshToken ? { refresh_token: mcpRefreshToken } : {}),
       expires_in: expiresIn,
       scope: [
         userCtx.permissions.some(p => p.endsWith('.view')) ? 'crm:read' : '',
@@ -373,6 +385,16 @@ app.post('/auth/token', async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(401).json({ error: err.message });
   }
+});
+
+app.post('/auth/refresh', async (req: Request, res: Response) => {
+  const refreshToken = req.body?.refresh_token;
+  if (typeof refreshToken !== 'string' || !refreshToken.trim()) { res.status(400).json({ error: 'A valid MCP refresh_token is required.' }); return; }
+  try {
+    const refreshed = await refreshMcpSession(refreshToken.trim());
+    const claims = jwt.decode(refreshed.accessToken) as jwt.JwtPayload;
+    res.json({ token_type: 'Bearer', access_token: refreshed.accessToken, refresh_token: refreshed.refreshToken, expires_in: typeof claims?.exp === 'number' ? Math.max(0, claims.exp - Math.floor(Date.now() / 1000)) : 0 });
+  } catch (error) { res.status(401).json({ error: error instanceof Error ? error.message : 'Refresh failed' }); }
 });
 
 /**

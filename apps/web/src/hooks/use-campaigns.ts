@@ -163,6 +163,7 @@ export function useCampaign(id?: string) {
         owner: Array.isArray(data.owner) ? (data.owner[0] ?? null) : (data.owner ?? null),
       } as CampaignWithRelations;
     },
+    staleTime: 1000 * 60,
   });
 }
 
@@ -188,6 +189,7 @@ export function useCampaignMembers(campaignId?: string) {
       if (error) throw error;
       return (data as unknown as CampaignMemberWithDetails[]) || [];
     },
+    staleTime: 1000 * 60,
   });
 }
 

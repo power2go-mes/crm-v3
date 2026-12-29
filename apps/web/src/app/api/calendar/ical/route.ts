@@ -35,8 +35,14 @@ export async function GET(req: NextRequest) {
     // Fetch user activities (meetings, calls, tasks)
     let query = queryClient
       .from('activities')
-      .select('*')
+      .select('id,start_time,end_time,due_date,subject,description,location,meeting_url,status,assigned_to_id,created_by_id')
       .order('start_time', { ascending: true });
+
+    const calendarFrom = new Date();
+    calendarFrom.setUTCFullYear(calendarFrom.getUTCFullYear() - 1);
+    const calendarTo = new Date();
+    calendarTo.setUTCFullYear(calendarTo.getUTCFullYear() + 2);
+    query = query.gte('start_time', calendarFrom.toISOString()).lte('start_time', calendarTo.toISOString());
 
     if (feedUserId) {
       query = query.or(`assigned_to_id.eq.${feedUserId},created_by_id.eq.${feedUserId}`);

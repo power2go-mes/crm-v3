@@ -177,6 +177,7 @@ export function useLeadDetail(leadId: string | null) {
       return (data as any) || null;
     },
     enabled: !authLoading && Boolean(leadId && user && profile?.is_active && hasPermission('leads.view')),
+    staleTime: 1000 * 60,
   });
 }
 

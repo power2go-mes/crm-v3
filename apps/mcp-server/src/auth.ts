@@ -106,11 +106,18 @@ export async function authenticateMcpRequest(authHeader?: string, brokerDepth = 
   }
 
   // Fetch user profile from user_profiles (columns: id, email, first_name, last_name, is_active)
-  const { data: profile, error: profileError } = await delegatedClient
-    .from('user_profiles')
-    .select('id, email, first_name, last_name, is_active')
-    .eq('id', user.id)
-    .single();
+  const [profileResult, rolesResult] = await Promise.all([
+    delegatedClient
+      .from('user_profiles')
+      .select('id, email, first_name, last_name, is_active')
+      .eq('id', user.id)
+      .single(),
+    delegatedClient
+      .from('user_roles')
+      .select('role_id')
+      .eq('user_id', user.id),
+  ]);
+  const { data: profile, error: profileError } = profileResult;
 
   if (profileError || !profile) throw new Error('CRM user profile could not be verified');
   if (profile.is_active === false) {
@@ -118,10 +125,7 @@ export async function authenticateMcpRequest(authHeader?: string, brokerDepth = 
   }
 
   // Fetch assigned roles from user_roles (columns: user_id, role_id)
-  const { data: userRoles, error: rolesError } = await delegatedClient
-    .from('user_roles')
-    .select('role_id')
-    .eq('user_id', user.id);
+  const { data: userRoles, error: rolesError } = rolesResult;
 
   if (rolesError) throw new Error('CRM role assignments could not be verified');
   const assignedRoles = (userRoles || []).map((r: any) => r.role_id).filter(Boolean);
@@ -175,6 +179,24 @@ export function mintMcpSessionToken(userId: string, email: string, supabaseToken
       expiresIn: Math.min(remainingSeconds, 3600),
     }
   );
+}
+
+export function mintMcpRefreshToken(userId: string, refreshToken: string): string {
+  return jwt.sign({ sub: userId, refresh_session: encryptDelegatedToken(refreshToken), token_type: 'refresh' }, getMcpJwtSecret(), {
+    audience: 'finlonexa-crm-mcp', issuer: 'https://finlonexa-crm.internal/auth', expiresIn: '30d',
+  });
+}
+
+export async function refreshMcpSession(refreshToken: string) {
+  const claims = jwt.verify(refreshToken, getMcpJwtSecret(), { audience: 'finlonexa-crm-mcp', issuer: 'https://finlonexa-crm.internal/auth' }) as jwt.JwtPayload;
+  if (claims.token_type !== 'refresh' || typeof claims.sub !== 'string' || typeof claims.refresh_session !== 'string') throw new Error('Invalid MCP refresh token');
+  const { url, key } = getSupabaseConfig();
+  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await client.auth.refreshSession({ refresh_token: decryptDelegatedToken(claims.refresh_session) });
+  if (error || !data.session?.access_token || !data.session.refresh_token) throw new Error('Refresh token is invalid or expired');
+  const user = await authenticateMcpRequest(`Bearer ${data.session.access_token}`);
+  if (user.userId !== claims.sub) throw new Error('Refresh token user mismatch');
+  return { accessToken: mintMcpSessionToken(user.userId, user.email, data.session.access_token), refreshToken: mintMcpRefreshToken(user.userId, data.session.refresh_token), user };
 }
 
 export function getMcpSessionTokenExpiry(token: string): Date {

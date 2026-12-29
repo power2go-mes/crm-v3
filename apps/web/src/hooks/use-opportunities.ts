@@ -137,7 +137,7 @@ export function useOpportunities(params: UseOpportunitiesParams = {}) {
         totalCount: count || 0,
       };
     },
-    staleTime: 1000 * 30,
+    staleTime: 1000 * 60,
   });
 }
 

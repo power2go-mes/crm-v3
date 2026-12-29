@@ -141,6 +141,7 @@ export function useAccountDetail(accountId: string | null) {
       return (data as any) || null;
     },
     enabled: Boolean(accountId),
+    staleTime: 1000 * 60,
   });
 }
 
@@ -161,6 +162,7 @@ export function useAccountContacts(accountId: string | null) {
       return data || [];
     },
     enabled: Boolean(accountId),
+    staleTime: 1000 * 60,
   });
 }
 
@@ -181,6 +183,7 @@ export function useAccountOpportunities(accountId: string | null) {
       return data || [];
     },
     enabled: Boolean(accountId),
+    staleTime: 1000 * 60,
   });
 }
 
