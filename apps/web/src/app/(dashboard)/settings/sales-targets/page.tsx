@@ -1,12 +1,13 @@
 'use client';
+import { useCompanyCurrency } from '@/components/providers/currency-provider';
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { PageContainer } from '@/components/shell/page-container';
 import { PageHeader } from '@/components/shell/page-header';
 import { PermissionGate } from '@/components/auth/permission-gate';
-import { useSalesPerformance, type RepPerformance } from '@/hooks/use-sales-performance';
-import { useSalesQuotas, useUpsertSalesQuotaMutation } from '@/hooks/use-sales-quotas';
+import { useSalesPerformance } from '@/hooks/use-sales-performance';
+import { useUpsertSalesQuotaMutation } from '@/hooks/use-sales-quotas';
 import {
   Target,
   Calendar,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 
 export default function SalesTargetsPage() {
+  const companyCurrency = useCompanyCurrency();
   const [periodType, setPeriodType] = useState<'monthly' | 'quarterly'>('monthly');
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth()); // 0-indexed
@@ -47,7 +49,7 @@ export default function SalesTargetsPage() {
       const end = new Date(selectedYear, startMonth + 3, 0).toISOString().slice(0, 10);
       return { periodStart: start, periodEnd: end, periodLabel: `Q${selectedQuarter} ${selectedYear}` };
     }
-  }, [periodType, selectedYear, selectedMonth, selectedQuarter]);
+  }, [periodType, selectedYear, selectedMonth, selectedQuarter, companyCurrency]);
 
   // Fetch performance data with real database calculation
   const { data: performance, isLoading, refetch } = useSalesPerformance({
@@ -276,7 +278,7 @@ export default function SalesTargetsPage() {
           <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-xs">
             <span className="text-xs text-slate-500 font-medium">Total Team Quota</span>
             <p className="mt-1 text-lg font-bold text-[#4361ee] dark:text-[#4361ee]">
-              ${(performance?.totalTeamQuota || 0).toLocaleString()}
+              {companyCurrency} {(performance?.totalTeamQuota || 0).toLocaleString()}
             </p>
             <span className="text-[11px] text-slate-400">
               {reps.some((r) => r.quotaId) ? 'Custom configured targets' : 'Role baseline defaults'}
@@ -286,7 +288,7 @@ export default function SalesTargetsPage() {
           <div className="p-4 bg-white border border-slate-200 rounded-xl shadow-xs">
             <span className="text-xs text-slate-500 font-medium">Closed Won Revenue</span>
             <p className="mt-1 text-lg font-bold text-[#4361ee] dark:text-[#4361ee]">
-              ${(performance?.totalTeamWon || 0).toLocaleString()}
+              {companyCurrency} {(performance?.totalTeamWon || 0).toLocaleString()}
             </p>
             <span className="text-[11px] text-slate-400">No double-counting splits</span>
           </div>
@@ -326,7 +328,7 @@ export default function SalesTargetsPage() {
                     <th className="py-3 px-4 text-left font-semibold">Role &amp; Hierarchy</th>
                     <th className="py-3 px-4 text-left font-semibold">Manager</th>
                     <th className="py-3 px-4 text-left font-semibold">Won Revenue</th>
-                    <th className="py-3 px-4 text-left font-semibold">Quota Target ($)</th>
+                    <th className="py-3 px-4 text-left font-semibold">Quota Target ({companyCurrency} )</th>
                     <th className="py-3 px-4 text-left font-semibold">Attainment %</th>
                   </tr>
                 </thead>
@@ -370,7 +372,7 @@ export default function SalesTargetsPage() {
                         </td>
 
                         <td className="py-3 px-4 font-semibold text-[#4361ee] dark:text-[#4361ee]">
-                          ${rep.wonRevenue.toLocaleString()}
+                          {companyCurrency} {rep.wonRevenue.toLocaleString()}
                         </td>
 
                         <td className="py-3 px-4">
@@ -379,7 +381,7 @@ export default function SalesTargetsPage() {
                             fallback={
                               <div className="flex items-center gap-2">
                                 <span className="font-semibold text-slate-900">
-                                  ${currentQuota.toLocaleString()}
+                                  {companyCurrency} {currentQuota.toLocaleString()}
                                 </span>
                                 {rep.quotaId ? (
                                   <span className="text-[10px] text-[#4361ee] bg-[#eef2ff] dark:bg-indigo-950/40 dark:text-[#4361ee] px-1.5 py-0.5 rounded border border-indigo-100 dark:border-indigo-900 font-medium">
@@ -395,7 +397,7 @@ export default function SalesTargetsPage() {
                           >
                             <div className="flex items-center gap-2">
                               <div className="flex items-center gap-1.5 max-w-[140px]">
-                                <span className="text-slate-400">$</span>
+                                <span className="text-slate-400">{companyCurrency} </span>
                                 <input
                                   type="number"
                                   min="0"
