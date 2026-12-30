@@ -1,4 +1,5 @@
 'use client';
+import { useCompanyCurrency } from '@/components/providers/currency-provider';
 
 import { useQuery } from '@tanstack/react-query';
 import { CircleCheck, Layers3, Sparkles, TrendingUp } from 'lucide-react';
@@ -17,6 +18,7 @@ export function LeadViewSummary({ filters, search, viewType, includeConverted = 
   viewType: string;
   includeConverted?: boolean;
 }) {
+  const companyCurrency = useCompanyCurrency();
   const { user, profile, hasPermission, permissions, roleIds } = useAuth();
   const statuses = useLeadStatuses();
   const summary = useQuery({
@@ -56,7 +58,7 @@ export function LeadViewSummary({ filters, search, viewType, includeConverted = 
   });
   const cards = [
     { label: 'Total Leads', value: summary.data?.total.toLocaleString(), icon: Layers3, color: 'text-indigo-600', iconBg: 'bg-indigo-50' },
-    { label: 'Total Pipeline', value: summary.data ? new Intl.NumberFormat('en-US', { notation: 'compact', style: 'currency', currency: 'USD', maximumFractionDigits: 1 }).format(summary.data.pipeline) : undefined, icon: TrendingUp, color: 'text-white', iconBg: 'bg-white/20', featured: true },
+    { label: 'Lead Revenue', value: summary.data ? new Intl.NumberFormat('en-US', { notation: 'compact', style: 'currency', currency: companyCurrency, maximumFractionDigits: 1 }).format(summary.data.pipeline) : undefined, icon: TrendingUp, color: 'text-white', iconBg: 'bg-white/20', featured: true },
     { label: 'Qualified Deals', value: summary.data?.qualified.toLocaleString(), icon: CircleCheck, color: 'text-indigo-600', iconBg: 'bg-indigo-50' },
     { label: 'Ready to Convert', value: summary.data?.ready.toLocaleString(), icon: Sparkles, color: 'text-cyan-700', iconBg: 'bg-cyan-50' },
   ];
