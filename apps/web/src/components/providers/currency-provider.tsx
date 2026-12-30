@@ -16,7 +16,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     enabled: !!user,
     queryFn: async () => {
       const client = createClient();
-      const { data: defaultCurrency, error } = await client
+      const { data: defaultCurrency, error } = await (client as any)
         .from('crm_currencies')
         .select('currency')
         .eq('is_default', true)
