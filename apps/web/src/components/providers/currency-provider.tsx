@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './auth-provider';
 import { createClient } from '@/lib/supabase/client';
-import { loadCurrencyCatalog } from '@/lib/settings/currencies';
 
 const CurrencyContext = createContext('XXX');
 
@@ -16,8 +15,24 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     queryKey: ['crm', user?.id, 'company-currency'],
     enabled: !!user,
     queryFn: async () => {
-      const catalog = await loadCurrencyCatalog(createClient());
-      const currency = catalog.rows.find(row => row.is_default)?.currency ?? catalog.company_currency;
+      const client = createClient();
+      const { data: defaultCurrency, error } = await client
+        .from('crm_currencies')
+        .select('currency')
+        .eq('is_default', true)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (error) throw error;
+      let currency = defaultCurrency?.currency;
+      if (!currency) {
+        const { data: settings, error: settingsError } = await client
+          .from('company_settings')
+          .select('currency')
+          .eq('id', 1)
+          .single();
+        if (settingsError) throw settingsError;
+        currency = settings.currency;
+      }
       return currency && /^[A-Z]{3}$/.test(currency) ? currency : 'XXX';
     },
     staleTime: 0,
